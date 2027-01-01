@@ -105,6 +105,15 @@ export const getNewArrivals = cache(async (limit: number, page = 1): Promise<Pro
   return fallbackPage(limit, "dummy-new-arrival");
 });
 
+/** Products in a running flash sale. Empty (no placeholders) when there isn't one. */
+export async function getSaleProducts(limit: number, page = 1): Promise<ProductPage> {
+  try {
+    return { ...(await listProductCards({ onSale: "true", sort: "newest" }, page, limit)), page };
+  } catch {
+    return { products: [], total: 0, page: 1, totalPages: 0 };
+  }
+}
+
 /** Whether the catalogue has any active product at all — distinguishes "no match" from "no data yet". */
 export const hasAnyProducts = cache(async (): Promise<boolean> => {
   try {

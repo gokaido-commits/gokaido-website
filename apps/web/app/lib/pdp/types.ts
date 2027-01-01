@@ -159,4 +159,5 @@ export interface PdpProduct {
   reviewSummary: ReviewSummary;
   reviews: ProductReview[];
   faqs: Faq[];
+  flashSale?: { name: string; endsAt: string } | null;
 }

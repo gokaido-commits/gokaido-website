@@ -233,7 +233,14 @@ export default function Hero({
     const src = usingGL && /^https?:\/\//.test(videoUrl)
       ? `${videoUrl}${videoUrl.includes("?") ? "&" : "?"}gl=1`
       : videoUrl;
-    if (video.getAttribute("src") !== src) video.src = src;
+    // Phones show the poster first and fetch the reel once the page itself has
+    // loaded, so megabytes of video don't compete with the headline and art.
+    const loads = new AbortController();
+    const loadReel = () => {
+      if (video.getAttribute("src") !== src) video.src = src;
+    };
+    if (usingGL || document.readyState === "complete") loadReel();
+    else window.addEventListener("load", loadReel, { once: true, signal: loads.signal });
 
     // Phones get the headline-row slot hidden and their own slot under the
     // headline instead; whichever matches the layout is the morph's start.
@@ -242,7 +249,14 @@ export default function Hero({
     // desktop doesn't pay for a second video it would never show. Decided once
     // at mount, same as the GL choice above.
     const crossfade = !usingGL && phone.matches && !!mobileVideo && !!mobileVideoUrl;
-    if (crossfade && mobileVideo!.getAttribute("src") !== mobileVideoUrl) mobileVideo!.src = mobileVideoUrl!;
+    // It's only seen after scrolling, so it waits for the first sign of that.
+    if (crossfade && mobileVideo!.getAttribute("src") !== mobileVideoUrl) {
+      const loadVertical = () => {
+        mobileVideo!.src = mobileVideoUrl!;
+      };
+      if (window.scrollY > 0) loadVertical();
+      else window.addEventListener("scroll", loadVertical, { once: true, passive: true, signal: loads.signal });
+    }
 
     if (usingGL) canvas.style.visibility = "visible";
     else videoWrap.style.visibility = "visible";
@@ -356,6 +370,7 @@ export default function Hero({
     document.fonts?.ready?.then(paint);
 
     return () => {
+      loads.abort();
       window.removeEventListener("resize", handleResize);
       cancelAnimationFrame(rafId);
       glRenderer?.destroy();

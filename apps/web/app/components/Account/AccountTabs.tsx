@@ -101,6 +101,13 @@ const CHANNELS = [
   { key: "email", label: "Email", hint: "Order confirmations and invoices" },
 ] as const;
 
+// Express opt-ins, off by default. Each also needs its channel on above.
+const OFFER_CHANNELS = [
+  { key: "whatsapp", label: "Offers on WhatsApp", hint: "Bag reminders and offers. Needs WhatsApp turned on above." },
+  { key: "sms", label: "Offers by SMS", hint: "Sales and new arrivals. Needs SMS turned on above." },
+  { key: "email", label: "Offers by email", hint: "Sales and new arrivals. Needs Email turned on above." },
+] as const;
+
 export function SettingsTab() {
   const { user, setUser, authFetch, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -153,20 +160,23 @@ export function SettingsTab() {
             />
           </label>
         ))}
-        <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-white/10 pt-4">
-          <span className="flex flex-col">
-            <span className="font-sans text-sm text-paper">Reminders and offers</span>
-            <span className="font-sans text-[0.65rem] text-paper/50">
-              Bag reminders and offers on WhatsApp. Needs WhatsApp turned on above.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={user.marketing?.whatsapp ?? false}
-            onChange={(e) => patch({ marketing: { whatsapp: e.target.checked } })}
-            className="size-4 accent-red"
-          />
-        </label>
+        <div className="flex flex-col gap-4 border-t border-white/10 pt-4">
+          <span className="font-heading text-xs font-bold tracking-[0.04em] text-paper/60 uppercase">Offers</span>
+          {OFFER_CHANNELS.map((c) => (
+            <label key={c.key} className="flex cursor-pointer items-center justify-between gap-4">
+              <span className="flex flex-col">
+                <span className="font-sans text-sm text-paper">{c.label}</span>
+                <span className="font-sans text-[0.65rem] text-paper/50">{c.hint}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={user.marketing?.[c.key] ?? false}
+                onChange={(e) => patch({ marketing: { [c.key]: e.target.checked } })}
+                className="size-4 accent-red"
+              />
+            </label>
+          ))}
+        </div>
       </Panel>
 
       <ErrorText>{error}</ErrorText>

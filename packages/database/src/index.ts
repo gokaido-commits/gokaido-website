@@ -1,7 +1,7 @@
 export { connectDB, disconnectDB, mongoose } from "./client.js";
 
 export { Product } from "./models/product.js";
-export type { IProduct, IProductVariant, IProductGift, IProtectionStat, Sport, ProductType } from "./models/product.js";
+export type { IProduct, IProductVariant, IProductGift, IProductFaq, IProtectionStat, Sport, ProductType } from "./models/product.js";
 
 export { Category } from "./models/category.js";
 export type { ICategory } from "./models/category.js";
@@ -27,7 +27,7 @@ export { Address } from "./models/address.js";
 export type { IAddress } from "./models/address.js";
 
 export { Order } from "./models/order.js";
-export type { IOrder, IOrderItem, IAddressSnapshot, OrderStatus, PaymentStatus } from "./models/order.js";
+export type { IOrder, IOrderItem, IOrderInvoice, IInvoiceLine, IAddressSnapshot, OrderStatus, PaymentStatus } from "./models/order.js";
 
 export { Cart } from "./models/cart.js";
 export type { ICart, ICartItem } from "./models/cart.js";
@@ -54,7 +54,21 @@ export { Notification } from "./models/notification.js";
 export type { INotification, NotificationChannel, NotificationType } from "./models/notification.js";
 
 export { CampaignBlast } from "./models/campaign-blast.js";
-export type { ICampaignBlast } from "./models/campaign-blast.js";
+export type {
+  ICampaignBlast,
+  ICampaignSegment,
+  CampaignChannel,
+  CampaignStatus,
+} from "./models/campaign-blast.js";
+
+export { FlashSale } from "./models/flash-sale.js";
+export type { IFlashSale, FlashSaleScope } from "./models/flash-sale.js";
+
+export { Promotion } from "./models/promotion.js";
+export type { IPromotion, PromotionKind } from "./models/promotion.js";
+
+export { InvoiceSettings, getInvoiceSettings, saveInvoiceSettings } from "./models/invoice-settings.js";
+export type { IInvoiceSettings } from "./models/invoice-settings.js";
 
 export { BlogPost } from "./models/blog-post.js";
 export type { IBlogPost } from "./models/blog-post.js";

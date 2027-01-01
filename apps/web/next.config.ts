@@ -46,7 +46,14 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // public/ files have no hash in their name, so browsers keep them a day, then recheck in the background.
+      {
+        source: "/:path*.:ext(webp|png|jpg|jpeg|svg|mp4)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+    ];
   },
   env: { NEXT_PUBLIC_SITE_URL: siteUrl },
   allowedDevOrigins: lanHosts,
@@ -58,6 +65,8 @@ const nextConfig: NextConfig = {
     // real production target) still optimize, since that's free on our own
     // server. `VERCEL` is set automatically at build time on Vercel.
     unoptimized: !!process.env.VERCEL,
+    // Uploads get a new file name every time, so a resized copy never goes stale.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     // Next 16 requires every quality value actually used by an <Image> to be
     // declared here — 75 is next/image's own default (used wherever no
     // `quality` prop is passed, e.g. Hero's background), 70 is Footer.tsx's

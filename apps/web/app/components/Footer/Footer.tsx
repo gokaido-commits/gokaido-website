@@ -107,10 +107,10 @@ export default function Footer() {
                   <h4 className={styles.appBadgesHeading}>Download the app</h4>
                   <div className={styles.appBadges}>
                     <a href="#" aria-label="Get it on Google Play">
-                      <img src="/footer/app-badge-google-play.png" alt="Get it on Google Play" />
+                      <img src="/footer/app-badge-google-play.png" width={300} height={90} loading="lazy" alt="Get it on Google Play" />
                     </a>
                     <a href="#" aria-label="Download on the App Store">
-                      <img src="/footer/app-badge-app-store.png" alt="Download on the App Store" />
+                      <img src="/footer/app-badge-app-store.png" width={300} height={90} loading="lazy" alt="Download on the App Store" />
                     </a>
                   </div>
                 </div>

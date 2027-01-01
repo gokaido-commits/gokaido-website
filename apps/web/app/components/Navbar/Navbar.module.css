@@ -7,6 +7,10 @@
      the header a containing block for position: fixed descendants. */
   transition: transform 0.3s ease;
   width: 100%;
+}
+
+/* The belt bar itself; the header also holds the announcement strip above it. */
+.bar {
   background-color: #0b0a09;
   background-image: url("/navbar/bg-belt.webp");
   background-repeat: repeat-x;
@@ -367,7 +371,9 @@
 }
 
 @media (max-width: 480px) {
-  .header {
+  .bar {
+    /* Same art at phone size, half the download. */
+    background-image: url("/navbar/bg-belt-sm.webp");
     padding: 11px 16px 12px;
   }
 

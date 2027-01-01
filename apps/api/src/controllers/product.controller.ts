@@ -17,6 +17,8 @@ import {
   type SearchInterpretation,
 } from "../services/productSearch.js";
 import { refreshProductEmbeddings } from "../services/productEmbedding.js";
+import { getLiveSales, onSale, onSaleFilter, saleFor, saleInfo, salePrice, type LiveSale } from "../services/flashSales.js";
+import { PRICE_TAGS, refreshStorefront } from "../services/storefrontCache.js";
 
 export type LeanVariant = {
   sku: string;
@@ -30,15 +32,18 @@ export type LeanVariant = {
   isActive: boolean;
 };
 
-function withEffectivePrice(variant: LeanVariant, region?: string) {
-  const { regionPrices, ...rest } = variant;
-  return { ...rest, effectivePrice: getEffectivePrice(variant, region) };
+// `sale` null for admins, who edit the real prices.
+function withEffectivePrice(variant: LeanVariant, region?: string, sale: LiveSale | null = null) {
+  const { regionPrices, ...rest } = onSale(variant, sale);
+  return { ...rest, effectivePrice: salePrice(getEffectivePrice(variant, region), sale) };
 }
 
 type ListQuery = ReturnType<typeof productListQuerySchema.parse>;
 
-function buildMatch(query: ListQuery, canSeeInactive: boolean) {
+function buildMatch(query: ListQuery, canSeeInactive: boolean, sales: LiveSale[]) {
   const match: Record<string, unknown> = {};
+  // In $and, so its category/id conditions can't collide with the ones below.
+  if (query.onSale) match.$and = [onSaleFilter(sales)];
   const status = canSeeInactive ? (query.status ?? "active") : "active";
   if (status === "active") match.isActive = true;
   else if (status === "inactive") match.isActive = false;
@@ -114,7 +119,8 @@ export async function listProducts(req: Request, res: Response): Promise<void> {
 
   const query = parsed.data;
   const canSeeInactive = req.user?.role === "admin" || req.user?.role === "superadmin";
-  const baseMatch = buildMatch(query, canSeeInactive);
+  const sales = canSeeInactive ? [] : await getLiveSales();
+  const baseMatch = buildMatch(query, canSeeInactive, sales);
 
   type FacetResult = {
     data: Array<Record<string, unknown> & { variants: LeanVariant[] }>;
@@ -152,7 +158,7 @@ export async function listProducts(req: Request, res: Response): Promise<void> {
     const inferred = inferredFilters(interpretation, query);
     const hasInferred = Object.keys(inferred).length > 0;
 
-    listing = await runListing(hasInferred ? buildMatch({ ...query, ...inferred }, canSeeInactive) : baseMatch, ids);
+    listing = await runListing(hasInferred ? buildMatch({ ...query, ...inferred }, canSeeInactive, sales) : baseMatch, ids);
     // Inferred filters that leave nothing (a size the LLM normalised
     // differently, a colour we don't stock) shouldn't dead-end the shopper —
     // drop them and show the plain relevance results instead.
@@ -168,10 +174,14 @@ export async function listProducts(req: Request, res: Response): Promise<void> {
   const { products, total } = listing;
 
   res.json({
-    products: products.map((p) => ({
-      ...p,
-      variants: p.variants.map((v) => withEffectivePrice(v, query.region)),
-    })),
+    products: products.map((p) => {
+      const sale = saleFor(sales, p as unknown as { _id: unknown; category: string });
+      return {
+        ...p,
+        variants: p.variants.map((v) => withEffectivePrice(v, query.region, sale)),
+        flashSale: saleInfo(sale),
+      };
+    }),
     pagination: {
       page: query.page,
       limit: query.limit,
@@ -202,7 +212,7 @@ export async function getProductBySlug(req: Request, res: Response): Promise<voi
   }
 
   const product = (await Product.findOne({ slug: req.params.slug, isActive: true }).lean()) as
-    | (Record<string, unknown> & { subcategory?: string; variants: LeanVariant[] })
+    | (Record<string, unknown> & { _id: unknown; category: string; subcategory?: string; variants: LeanVariant[] })
     | null;
   if (!product) {
     res.status(404).json({ error: "Product not found" });
@@ -221,10 +231,13 @@ export async function getProductBySlug(req: Request, res: Response): Promise<voi
         .lean()) as { sizeGuide?: ISizeGuide } | null)
     : null;
 
+  const sale = saleFor(await getLiveSales(), product);
+
   res.json({
     product: {
       ...product,
-      variants: product.variants.map((v) => withEffectivePrice(v, parsed.data.region)),
+      variants: product.variants.map((v) => withEffectivePrice(v, parsed.data.region, sale)),
+      flashSale: saleInfo(sale),
       sizeGuide: subcategoryDoc?.sizeGuide ?? null,
     },
   });
@@ -246,6 +259,7 @@ export async function createProduct(req: Request, res: Response): Promise<void> 
   // Awaited rather than fire-and-forget: on Vercel the function can be frozen
   // once the response is sent. Never throws — see refreshProductEmbeddings.
   await refreshProductEmbeddings([product._id]);
+  await refreshStorefront(...PRICE_TAGS);
   res.status(201).json({ product });
 }
 
@@ -277,6 +291,7 @@ export async function updateProduct(req: Request, res: Response): Promise<void> 
   // The vector search cache holds each product's isActive flag; refresh it
   // now rather than leaving a (de)activated product wrong for up to 5 min.
   if (parsed.data.isActive !== undefined) invalidateVectorIndex();
+  await refreshStorefront(...PRICE_TAGS);
   res.json({ product });
 }
 
@@ -296,6 +311,7 @@ export async function deleteProduct(req: Request, res: Response): Promise<void> 
     return;
   }
   invalidateVectorIndex();
+  await refreshStorefront(...PRICE_TAGS);
 
   res.json({ product });
 }

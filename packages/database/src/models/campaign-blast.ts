@@ -1,26 +1,43 @@
 import { mongoose } from "../client.js";
 
+export type CampaignChannel = "whatsapp" | "sms" | "email";
+export type CampaignStatus = "draft" | "scheduled" | "sending" | "sent" | "cancelled";
+
+// Who a campaign goes to. Filters are combined (AND). Customers who haven't
+// opted in to offers on the channel are always left out.
+export interface ICampaignSegment {
+  purchaseHistory: "all" | "purchased" | "never_purchased";
+  // Empty = every tier.
+  rewardTiers: string[];
+  // Only customers whose last paid order is older than this.
+  inactiveDays?: number;
+}
+
 export interface ICampaignBlast {
   name: string;
-  channel: "whatsapp" | "sms" | "email";
+  channel: CampaignChannel;
+  segment: ICampaignSegment;
 
-  segment: {
-    regions?: string[];
-    rewardTiers?: string[];
-    purchaseHistory?: "all" | "purchased" | "never_purchased";
-    customUserIds?: mongoose.Types.ObjectId[];
-  };
-
-  message: string;
-  subject?: string;
+  // Promotional messages must use a pre-approved template: a WhatsApp template
+  // name, an MSG91 Flow (SMS) template ID, or an MSG91 email template ID.
+  templateId: string;
+  // Values for the template's variables, in order. "{{name}}" is replaced with
+  // the customer's first name.
+  variables: string[];
 
   scheduledAt?: Date;
+  startedAt?: Date;
   sentAt?: Date;
+  status: CampaignStatus;
 
-  status: "draft" | "scheduled" | "sending" | "sent" | "failed";
+  // Customers are worked through in _id order; this is the last one handled.
+  // Moved before each batch goes out, so a crash can skip a few people but
+  // never messages anyone twice.
+  cursor?: mongoose.Types.ObjectId;
+  // Held by the API instance that's sending; an expired one can be taken over.
+  leaseUntil?: Date;
 
   stats: {
-    totalTargeted: number;
     sent: number;
     failed: number;
   };
@@ -32,47 +49,40 @@ export interface ICampaignBlast {
 
 const campaignBlastSchema = new mongoose.Schema<ICampaignBlast>(
   {
-    name: { type: String, required: true },
-    channel: {
-      type: String,
-      required: true,
-      enum: ["whatsapp", "sms", "email"],
-    },
+    name: { type: String, required: true, trim: true },
+    channel: { type: String, required: true, enum: ["whatsapp", "sms", "email"] },
 
     segment: {
-      regions: [String],
-      rewardTiers: [String],
       purchaseHistory: {
         type: String,
         enum: ["all", "purchased", "never_purchased"],
         default: "all",
       },
-      customUserIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      rewardTiers: [String],
+      inactiveDays: Number,
     },
 
-    message: { type: String, required: true },
-    subject: String,
+    templateId: { type: String, required: true, trim: true },
+    variables: [String],
 
     scheduledAt: Date,
+    startedAt: Date,
     sentAt: Date,
-
     status: {
       type: String,
-      enum: ["draft", "scheduled", "sending", "sent", "failed"],
+      enum: ["draft", "scheduled", "sending", "sent", "cancelled"],
       default: "draft",
     },
 
+    cursor: mongoose.Schema.Types.ObjectId,
+    leaseUntil: Date,
+
     stats: {
-      totalTargeted: { type: Number, default: 0 },
       sent: { type: Number, default: 0 },
       failed: { type: Number, default: 0 },
     },
 
-    createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true }
 );

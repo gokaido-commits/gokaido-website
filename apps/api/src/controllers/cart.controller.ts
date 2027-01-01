@@ -3,6 +3,7 @@ import { Cart, Product, mongoose, type ICartItem } from "@gokaido/database";
 import { addItemSchema, updateItemSchema, mergeCartSchema, quoteCouponSchema, syncCartSchema } from "../schemas/cart.schema.js";
 import { applyCouponSchema } from "../schemas/coupon.schema.js";
 import { getEffectivePrice } from "../utils/pricing.js";
+import { getLiveSales, saleFor, salePrice, type LiveSale } from "../services/flashSales.js";
 import { validateCoupon } from "../utils/coupon.js";
 import type { LeanVariant } from "./product.controller.js";
 
@@ -11,6 +12,7 @@ const CART_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 type LeanProduct = {
   _id: mongoose.Types.ObjectId;
   name: string;
+  category: string;
   images: string[];
   variants: LeanVariant[];
 };
@@ -20,6 +22,16 @@ type LeanCart = {
   appliedCoupon?: string;
   couponDiscount: number;
 };
+
+// What a customer pays for a variant right now, flash sale included.
+export function unitPriceOf(
+  product: { _id: unknown; category: string },
+  variant: Pick<LeanVariant, "basePrice" | "regionPrices">,
+  sales: LiveSale[],
+  region?: string
+): number {
+  return salePrice(getEffectivePrice(variant, region), saleFor(sales, product));
+}
 
 type OwnerFilter = { user: string } | { guestId: string };
 
@@ -105,7 +117,7 @@ export async function addItem(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const unitPrice = getEffectivePrice(variant, region);
+  const unitPrice = unitPriceOf(product, variant, await getLiveSales(), region);
   if (existing) {
     existing.quantity = desiredQty;
     existing.unitPrice = unitPrice;
@@ -249,6 +261,7 @@ export async function mergeGuestCart(req: Request, res: Response): Promise<void>
   const productIds = [...new Set(guestCart.items.map((i: ICartItem) => String(i.product)))];
   const products = (await Product.find({ _id: { $in: productIds } }).lean()) as unknown as LeanProduct[];
   const productMap = new Map(products.map((p) => [String(p._id), p]));
+  const sales = await getLiveSales();
 
   for (const guestItem of guestCart.items as ICartItem[]) {
     const product = productMap.get(String(guestItem.product));
@@ -276,7 +289,7 @@ export async function mergeGuestCart(req: Request, res: Response): Promise<void>
         variantSize: variant.size,
         variantImage: guestItem.variantImage,
         quantity: mergedQty,
-        unitPrice: variant.basePrice,
+        unitPrice: unitPriceOf(product!, variant, sales),
       });
     }
   }
@@ -357,6 +370,7 @@ async function resolveLines(
   }).lean()) as unknown as LeanProduct[];
   const productMap = new Map(products.map((p) => [String(p._id), p]));
 
+  const sales = await getLiveSales();
   const lines = new Map<string, ICartItem>();
   for (const { productId, variantSku, quantity } of bag) {
     const product = productMap.get(productId);
@@ -370,10 +384,22 @@ async function resolveLines(
       variantSize: variant.size,
       variantImage: variant.images[0] ?? product.images[0] ?? "",
       quantity,
-      unitPrice: getEffectivePrice(variant),
+      unitPrice: unitPriceOf(product, variant, sales),
     });
   }
   return [...lines.values()];
+}
+
+// Today's price of each line in the storefront's bag, which remembers the price
+// from when it was added. Lines that can't be bought any more are left out.
+export async function quotePrices(req: Request, res: Response): Promise<void> {
+  const parsed = syncCartSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request" });
+    return;
+  }
+  const lines = await resolveLines(parsed.data.items);
+  res.json({ prices: lines.map((l) => ({ variantSku: l.variantSku, price: l.unitPrice })) });
 }
 
 // What a coupon is worth on the storefront's bag (which lives in localStorage),
@@ -436,6 +462,7 @@ export async function getSavedCart(req: Request, res: Response): Promise<void> {
   }).lean()) as unknown as (LeanProduct & { slug: string; category: string; subcategory?: string })[];
   const productMap = new Map(products.map((p) => [String(p._id), p]));
 
+  const sales = await getLiveSales();
   res.json({
     items: (cart?.items ?? []).flatMap((item) => {
       const product = productMap.get(String(item.product));
@@ -451,7 +478,7 @@ export async function getSavedCart(req: Request, res: Response): Promise<void> {
         size: variant.size,
         color: variant.color,
         quantity: item.quantity,
-        price: getEffectivePrice(variant),
+        price: unitPriceOf(product, variant, sales),
       };
     }),
   });

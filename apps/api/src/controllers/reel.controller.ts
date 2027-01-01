@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Reel, mongoose } from "@gokaido/database";
+import { getLiveSales, saleFor, salePrice } from "../services/flashSales.js";
 import { createReelSchema, updateReelSchema } from "../schemas/reel.schema.js";
 
 const OPTIONAL_FIELDS = ["videoUrl", "posterUrl", "instagramUrl", "product"] as const;
@@ -13,6 +14,8 @@ type PublicReelDoc = {
 };
 
 type PopulatedProduct = {
+  _id: unknown;
+  category: string;
   name: string;
   slug: string;
   cardImage?: string;
@@ -29,13 +32,15 @@ export async function listPublicReels(_req: Request, res: Response): Promise<voi
   const reels = await Reel.find({ isActive: true })
     .sort({ sortOrder: 1, createdAt: 1 })
     .select("videoUrl posterUrl instagramUrl product")
-    .populate({ path: "product", select: "name slug cardImage images isActive variants.basePrice variants.isActive" })
+    .populate({ path: "product", select: "name slug category cardImage images isActive variants.basePrice variants.isActive" })
     .lean<PublicReelDoc[]>();
 
+  const sales = await getLiveSales();
   res.json({
     reels: reels.map((r) => {
       const p = r.product;
-      const prices = p?.variants.filter((v) => v.isActive).map((v) => v.basePrice) ?? [];
+      const sale = p ? saleFor(sales, p) : null;
+      const prices = p?.variants.filter((v) => v.isActive).map((v) => salePrice(v.basePrice, sale)) ?? [];
       const showProduct = p && p.isActive && prices.length > 0;
       return {
         _id: r._id,

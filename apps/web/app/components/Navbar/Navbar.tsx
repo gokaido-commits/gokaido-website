@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import SearchModal, { type SearchModalProduct } from "../SearchModal/SearchModal";
 import { useAuth } from "../../lib/auth/authStore";
 import { useCart } from "../../lib/cartStore";
+import type { Promotion } from "../../lib/promotions";
+import PromoBar from "../Promotions/PromoBar";
 import styles from "./Navbar.module.css";
 
 const navLinks = [
@@ -29,9 +31,11 @@ export interface NavbarProps {
   /** Search modal content, fetched server-side by the layout. */
   trendingSearches: string[];
   bestsellers: SearchModalProduct[];
+  /** Announcement strip above the bar (a promotion or a running flash sale). */
+  promo: Promotion | null;
 }
 
-export default function Navbar({ categories, trendingSearches, bestsellers }: NavbarProps) {
+export default function Navbar({ categories, trendingSearches, bestsellers, promo }: NavbarProps) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
@@ -196,6 +200,8 @@ export default function Navbar({ categories, trendingSearches, bestsellers }: Na
 
   return (
     <header ref={headerRef} className={hidden ? `${styles.header} ${styles.headerHidden}` : styles.header}>
+      {promo && <PromoBar key={promo._id} promo={promo} />}
+      <div className={styles.bar}>
       <div className={styles.inner}>
         {/* First in the DOM so on mobile it sits at the left edge, opposite the icons. */}
         <button
@@ -214,7 +220,7 @@ export default function Navbar({ categories, trendingSearches, bestsellers }: Na
 
         <div className={styles.left}>
           <Link href="/" className={styles.logoLink} aria-label="Gokaido home">
-            <Image src="/navbar/logo.webp" alt="Gokaido" width={256} height={87} className={styles.logo} priority />
+            <Image src="/navbar/logo.webp" alt="Gokaido" width={256} height={87} sizes="150px" className={styles.logo} priority />
           </Link>
 
           <nav className={styles.navLinks} aria-label="Primary">
@@ -320,6 +326,7 @@ export default function Navbar({ categories, trendingSearches, bestsellers }: Na
           </Link>
         </div>
       </div>
+      </div>
       <div
         id="mobile-menu"
         className={mobileOpen ? `${styles.drawer} ${styles.drawerOpen}` : styles.drawer}
@@ -331,7 +338,7 @@ export default function Navbar({ categories, trendingSearches, bestsellers }: Na
       >
         <div className={styles.drawerHead}>
           <Link href="/" className={styles.logoLink} aria-label="Gokaido home" onClick={closeMobile}>
-            <Image src="/navbar/logo.webp" alt="Gokaido" width={256} height={87} className={styles.drawerLogo} />
+            <Image src="/navbar/logo.webp" alt="Gokaido" width={256} height={87} sizes="250px" className={styles.drawerLogo} />
           </Link>
           <button
             type="button"

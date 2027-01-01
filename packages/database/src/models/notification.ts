@@ -8,6 +8,7 @@ export type NotificationType =
   | "order_shipped"
   | "order_delivered"
   | "order_cancelled"
+  | "invoice"
   | "abandoned_cart"
   | "promotional";
 
@@ -45,6 +46,7 @@ const notificationSchema = new mongoose.Schema<INotification>(
         "order_shipped",
         "order_delivered",
         "order_cancelled",
+        "invoice",
         "abandoned_cart",
         "promotional",
       ],

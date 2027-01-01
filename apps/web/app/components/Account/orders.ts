@@ -53,6 +53,7 @@ export interface Order {
   payment: { status: string };
   trackingNumber?: string;
   courierPartner?: string;
+  invoice?: { number: string };
 }
 
 export function useOrders() {

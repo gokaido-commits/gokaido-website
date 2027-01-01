@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import ExcelJS from "exceljs";
 import { Category, Subcategory, Color, Product, mongoose } from "@gokaido/database";
 import { createProductSchema } from "../schemas/product.schema.js";
+import { PRICE_TAGS, refreshStorefront } from "../services/storefrontCache.js";
 import { refreshProductEmbeddings } from "../services/productEmbedding.js";
 import {
   bulkProductRowSchema,
@@ -228,6 +229,8 @@ export async function bulkUploadProducts(req: Request, res: Response): Promise<v
       ...((first.isGift !== undefined || first.giftMinTier) && {
         gift: { enabled: first.isGift ?? false, minTier: first.giftMinTier ?? "prime" },
       }),
+      hsnCode: first.hsnCode,
+      gstRate: first.gstRate,
       variants: entries.map((e) => ({
         sku: e.data.sku,
         color: e.data.color,
@@ -256,6 +259,7 @@ export async function bulkUploadProducts(req: Request, res: Response): Promise<v
 
   // One batched embeddings call for the whole upload, not one per product.
   await refreshProductEmbeddings(createdIds);
+  await refreshStorefront(...PRICE_TAGS);
 
   res.json({
     created,

@@ -7,6 +7,9 @@ import { getPdpProduct } from "../../lib/pdp/getProduct";
 // The cache window is set per-fetch in lib/pdp/getProduct.ts; this covers the rendered page itself.
 export const revalidate = 60;
 
+// Nothing at build time; having this at all is what lets Next keep the finished page after the first visit.
+export const generateStaticParams = () => [];
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

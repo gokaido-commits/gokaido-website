@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AccordionItem from "../Accordion/AccordionItem";
+import SaleCountdown from "../Promotions/SaleCountdown";
 import SizeGuideModal from "../SizeGuideModal/SizeGuideModal";
 import type { ProductAccordionEntry, ProductColorOption, SizeGuide } from "../../lib/dummyProduct";
 import { SIZE_VARIANTS, groupSizes, sizeLabel, splitSize, type SizeVariantSuffix } from "./sizeVariants";
@@ -11,6 +12,8 @@ export interface ProductInfoProps {
   description: string;
   price: number;
   mrp: number;
+  /** Shows the countdown under the price; the price itself is already the sale price. */
+  flashSale?: { name: string; endsAt: string } | null;
   /** Shown under the title on mobile; hidden when there are no reviews yet. */
   rating: { average: number; count: number };
   /** On mobile the colour picker lives here; on desktop it's overlaid on the gallery. */
@@ -58,6 +61,7 @@ export default function ProductInfo({
   description,
   price,
   mrp,
+  flashSale,
   rating,
   colors,
   activeColorSlug,
@@ -190,6 +194,7 @@ export default function ProductInfo({
               Share
             </a>
           </div>
+          {flashSale && <SaleCountdown name={flashSale.name} endsAt={flashSale.endsAt} />}
         </div>
 
         {/* Mobile-only colour picker — desktop has it overlaid on the gallery. */}

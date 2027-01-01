@@ -95,7 +95,7 @@ Both are product-level (not per-colour) — matches how `PoppedCard` and `Before
 
 `/products/{slug}` and `/products/{slug}/{colorSlug}` are **API-backed**: `apps/web/app/lib/pdp/` fetches the product (+ colors, reviews with rating histogram, related and kit items in parallel) from the API and `adapter.ts` maps it onto the `PdpProduct` view-model that `components/ProductPage/ProductPageClient.tsx` renders. Fetches use Next's fetch cache (product 60s, reviews 5m, colors 1h, related 10m; tags `product:{slug}`, `products`, `colors`, `reviews:{slug}` for on-demand `revalidateTag`). `?size=` is applied client-side after mount so the page stays cacheable.
 
-The old hard-coded page is kept temporarily at `/sample-product/karate-guards` (noindex; `lib/dummyProduct.ts`) — delete it, and the `DummyProduct` alias, once the Figma-final page is signed off. Known gaps in the dynamic page: FAQs are store-wide defaults (no FAQ model), review "talked about" tags and down-votes aren't collected, helpful votes are local-only (not sent to `POST /reviews/:id/helpful`), region pricing isn't applied (base price is what's cached and rendered).
+The old hard-coded page is kept temporarily at `/sample-product/karate-guards` (noindex; `lib/dummyProduct.ts`) — delete it, and the `DummyProduct` alias, once the Figma-final page is signed off. Known gaps in the dynamic page: review "talked about" tags and down-votes aren't collected, helpful votes are local-only (not sent to `POST /reviews/:id/helpful`), region pricing isn't applied (base price is what's cached and rendered).
 
 **Product cards elsewhere** (listings, search, wishlist): "Add to Cart" calls `useQuickAdd()` (`components/QuickAdd/`), a colour + size dialog that loads live variants; hearts are `WishlistHeart` over `lib/wishlistStore.tsx` (ids from `GET /api/users/me/wishlist/ids`). Both need the product `id`, so placeholder products show neither.
 
@@ -149,7 +149,9 @@ PATCH /api/admin/orders/:id         → admin: tracking info + status transition
 
 **Coupons** (client confirmed they stay, Dec 2026): the cart's discount box uses `useCoupon` (`apps/web/app/lib/coupon.ts`), which keeps only the code (localStorage `gokaido:coupon`) and prices it with `POST /api/cart/coupon/quote` `{code, items}` (stateless) whenever the bag or login changes. Placing the order applies the code to the rebuilt server cart, and `createOrder` runs `validateCoupon` once more. The per-customer limit counts **paid** orders only, so an abandoned payment doesn't use up a code; a coupon can't bring an order below ₹1 (ICICI can't take ₹0).
 
-**Not yet built**: invoice generation. Deliberately deferred, tracked in `TASKS.md`.
+### GST invoices
+
+`services/invoice.ts` + `utils/gst.ts` (pdfkit, fonts in `apps/api/assets/fonts`, which must be deployed with `dist`). Issued when an order moves to shipped, or when an admin first downloads it for a paid order, and **frozen on `order.invoice`** (seller, place of supply, tax lines), so later settings changes never alter it. Number `{prefix}/{FY}/{00001}`: gap-free (same transaction as the order), restarts each April. Nothing is issued until Admin → **Invoice settings** has legal name, address, GSTIN, default HSN and GST rate (products can override HSN/rate). Prices are GST-inclusive; same state as the GSTIN → CGST+SGST, otherwise IGST; coupons are spread pro rata. Routes: `GET /api/orders/:id/invoice` (login), `/invoice/:key` (signed link for the email), `GET /api/admin/orders/:id/invoice`. An order cancelled after invoicing keeps its number and prints "ORDER CANCELLED"; credit notes are left to the accountant.
 
 ## Product Search (hybrid keyword + semantic)
 
@@ -181,6 +183,21 @@ Storefront `/events` (`apps/web/app/events/EventsScroller.tsx`) is a pinned scro
 
 Data: `GET /api/events` (active only, `sortOrder` asc) → `lib/events.ts` (5 min cache, tag `events`). Both pages go through `loadEvents()`, so the dummy fallback (`DUMMY_DATA.md`) applies to the list and the detail pages together. Admin → **Events** (`apps/admin/app/(dashboard)/events`, `components/EventForm.tsx`): name, URL slug (generated from name + year when empty, `-2`/`-3` on clashes, kept when the name is edited), year, event type, about, dates (free text), place, sport, recognition, hosted by, event link ("Visit event site"), photos (`event` upload purpose, up to 40; first = cover, next two fan out behind it on `/events`, reordered with ←), display order, visibility. API admin routes: `GET /api/events/admin`, `POST /api/events`, `PATCH|DELETE /api/events/:id`.
 
+## Flash sales, promotions & campaigns
+
+- **Flash sales** (`services/flashSales.ts`, Admin → Flash sales): % off everything, categories or products between two times. **Nothing is written to products**: the API lowers `basePrice`/`effectivePrice` on read, raises `mrp` to at least the normal price and adds `product.flashSale {name, discountPercent, endsAt}`. Any new endpoint that returns or charges a price must go through that service. Admin callers see real prices. Biggest discount wins, coupons stack on top, gift point costs don't change. Price sort/filter still use the normal price.
+- **Bag prices**: `lib/cartPrices.tsx` refreshes the local bag on `/cart` and `/checkout` (`POST /api/cart/prices`); `placeOrder` stops with `PricesChangedError` if the server's price differs, and `createOrder` answers 409. The customer never pays a total they haven't seen.
+- **Popups & banners** (`Promotion`, `GET /api/promotions/live`, `components/Promotions/`): newest live one of each kind; a running sale's countdown takes the bar. The popup waits for the cookie choice, never shows on cart/checkout/orders/account, once per visitor (localStorage `gokaido:promos-closed`).
+- **Campaigns** (`services/campaigns.ts`, `CampaignBlast`): pre-approved templates only, sent only to customers with `User.marketing.{whatsapp|sms|email}` on, 10:00–21:00 IST, at most once each (cursor + lease). Needs a long-running server (blocked on Vercel). Emails must contain `{{unsubscribeUrl}}` → `/unsubscribe`.
+- **Cache refresh**: `services/storefrontCache.ts` calls the storefront's `POST /api/revalidate` (Bearer `REVALIDATE_SECRET`, same value on both) for tags `products`, `collections`, `reels`, `promotions`.
+
+## Performance
+
+- Product and collection pages are ISR (`generateStaticParams = () => []`): don't read `searchParams`, cookies or headers in them. Blog and event detail pages are deliberately not, because they turn an API failure into a 404, which would then be cached.
+- Phones load the hero reel after `load`, and the vertical one on first scroll.
+- ₹ has its own 1 KB fonts (`app/fonts.ts`), first in `--font-sans`/`--font-heading`; use those variables, or a price pulls in the 92 KB latin-ext files. Every font in a module the layout imports is preloaded on every page, so page-only fonts get their own file.
+- `public/` files are cached for a day: give a changed file a new name.
+
 ## Legal pages & cookie consent
 
 `/privacy-policy`, `/terms-of-service`, `/cookie-policy` (shared layout `components/LegalPage/`) are the website-only versions of the client's lawyer-drafted Privacy Policy / T&C (22-06-2026, written for website + app). Company and contact details live in `apps/web/app/lib/legal.ts`; values still `null` render "To be updated" (tracked in `DUMMY_DATA.md`). Keep the policies true to what the site does: if you add a third party that gets personal data, or a new localStorage/sessionStorage key or cookie, update the matching section or table.
@@ -205,7 +222,7 @@ SMS and email go through **MSG91**; WhatsApp goes **directly to Meta's Cloud API
 - **OTP**: `services/msg91.ts#sendOtp`. We still generate, hash and verify the OTP ourselves (`auth.controller.ts`); MSG91 only delivers the code we pass in, as a Flow SMS against the `otp-verification` DLT template (`MSG91_OTP_TEMPLATE_ID`, sender `GOKSPD`), whose text uses `##var##` for the code — not `/v5/otp`, which only fills `##OTP##`. We never call MSG91's verify.
 - **Order updates**: `services/notifications.ts#notifyOrder(order, event)` is fire-and-forget (never fails the request) and is called from `order.controller.ts` whenever an order reaches `confirmed`, `shipped`, `delivered` or `cancelled`. That happens on the payment callback or an admin status change. There is no refund message (refunds happen outside the website). WhatsApp goes first and SMS only if WhatsApp wasn't sent (no template, opted out, or Meta refused the send). Email always goes. A channel is used only when its template is configured (`WHATSAPP_TEMPLATE_{EVENT}` / `MSG91_{SMS|EMAIL}_{EVENT}` env). It respects `User.notifications` opt-outs (guests get everything), and logs each attempt to `Notification` as `sent`/`failed`.
 - **Templates live in the MSG91 dashboard** (DLT for SMS, email) **and Meta's WhatsApp Manager**. Their variables must match `EVENT_VARIABLES` in `notifications.ts`: positional for WhatsApp (`{{1}}`…) and SMS (`##var1##`…), named for email (`{{orderNumber}}`…). The delivered message carries `pointsEarned` (`order.rewardPointsEarned`, "0" for guests). WhatsApp templates are sent in `en` only for now. Hindi/Marathi/Tamil templates would each need separate Meta approval.
-- **Not built yet**: registration email (registration doesn't collect an email), invoice email (no invoices yet).
+- **Not built yet**: registration email (registration doesn't collect an email), (the invoice email is `notifyInvoice`, template `MSG91_EMAIL_INVOICE`).
 - **WhatsApp webhook** (`/api/webhooks/whatsapp`, `whatsappWebhook.controller.ts`): the GET is Meta's one-off verification (reads the raw URL, because `sanitizeMongoKeys` strips dotted `hub.*` keys); POSTs are checked with `X-Hub-Signature-256` over the raw body and exempt from the write limiter. A `failed` status is matched by `Notification.externalId`, marks it failed and sends the order SMS instead. "Stop reminders" / STOP turns off `User.marketing.whatsapp`. Any other message gets one auto-reply a day with the support number, only if `WHATSAPP_SUPPORT_NUMBER` is set (off for now: the live number was already connected to another system).
 - **Abandoned-bag reminder** (`services/cartReminders.ts`, in-process sweep every 10 min, non-Vercel only): one WhatsApp, 1h after a logged-in customer last changed their bag, 09:00–21:00 IST, at most one per 3 days, never for bags older than 24h. Needs `User.marketing.whatsapp` (**express opt-in, off by default**; signup checkbox or account → Settings; separate from `User.notifications`, which covers order updates) and `WHATSAPP_TEMPLATE_ABANDONED_CART` (`{{1}}` first name, `{{2}}` items). Each bag is claimed atomically, so several instances are safe.
 - **Server copy of the bag** (`apps/web/app/lib/cartSync.tsx` → `PUT /api/cart`, logged-in only): localStorage is still what the site works from. `/cart` with an empty local bag restores the copy (`GET /api/cart/saved`), so the reminder link works on another device. A customer's server cart is now emptied when payment **succeeds** (`clearPaidCart`), not at order creation, so unpaid orders are reminded about too. `Cart.itemsChangedAt` moves only when the contents change.
@@ -232,7 +249,7 @@ SMS and email go through **MSG91**; WhatsApp goes **directly to Meta's Cloud API
 - **Admin adjustment**: `POST /api/admin/customers/:id/reward-adjustments` `{points, reason}` (`adjustPoints`, admin/superadmin). A positive amount is a new `admin_adjustment` batch, available at once, expiring `POINTS_VALIDITY_DAYS` from today. A negative one draws soonest-expiring first, like a gift redemption (stores `allocations`), and can't go below the available balance (pending points can't be deducted). `reason` is the description the customer sees; `adjustedBy` records the admin. Tier is unaffected.
 - **Customer UI**: account → Rewards tab (`components/Account/RewardsTab.tsx`) and the checkout review step's gift picker (`components/Checkout/GiftPicker.tsx`), and account → Refer & Earn (`components/Account/ReferTab.tsx`): code, a `/account?ref={code}` sign-up link that pre-fills the code, share buttons, and referred friends (shown as first name + last initial, `GET /api/users/me/referrals`). Neither has a Figma frame yet. API: `GET /api/users/me/rewards`, `GET /api/users/me/reward-transactions`.
 - **Migration**: `pnpm --filter @gokaido/api rewards:migrate [-- --apply]` turns balances from the old model (no batches behind them) into an opening-balance batch. Run it once per environment.
-- **Open, not settled by the doc**: GST invoice treatment of the ₹0 gift line (invoices aren't built yet).
+- **Open, not settled by the doc**: GST treatment of the ₹0 gift line. The invoice prints it at ₹0 with no tax; the client's accountant must confirm.
 
 ## Phase 1 — Go Live (Must Have)
 
@@ -282,6 +299,7 @@ API needs:
 - `SITE_URL` — public storefront base URL, used to build absolute links/images in the Google Shopping feed and to redirect the browser back to after payment
 - `API_PUBLIC_URL` — this API's own publicly reachable base URL; ICICI redirects the customer's browser to `${API_PUBLIC_URL}/api/orders/payment-return` after payment. Must be a real public URL in UAT/prod (tunnel it, e.g. ngrok, for local testing)
 - `ICICI_PG_BASE_URL`, `ICICI_MERCHANT_ID`, `ICICI_AGGREGATOR_ID`, `ICICI_SECRET_KEY` — ICICI Payment Gateway credentials (see `apps/api/.env`, not committed)
+- `REVALIDATE_SECRET` — same value as the storefront's; see "Flash sales, promotions & campaigns"
 - `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_EMAIL_DOMAIN`, `MSG91_EMAIL_FROM`, `MSG91_EMAIL_FROM_NAME`, plus per-event `MSG91_{SMS|EMAIL}_{ORDER_*}` template IDs — see "Notifications" above
 - `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_SUPPORT_NUMBER`, `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_TEMPLATE_{ORDER_*|ABANDONED_CART}`, `WHATSAPP_HEADER_{ORDER_*}` (fills a header variable, only for templates that have one) — Meta WhatsApp Cloud API; without the token, messages are only logged
 - `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`), `OPENAI_QUERY_MODEL` (default `gpt-4.1-nano`) — product search (see "Product Search" above). Currently ChandraPO's key; get the client their own before launch
@@ -289,6 +307,7 @@ API needs:
 
 Web (`apps/web`) needs:
 - `NEXT_PUBLIC_SITE_URL` — public storefront base URL; used for canonical/Open Graph `metadataBase` and absolute URLs in JSON-LD
+- `REVALIDATE_SECRET` — same value as the API's
 - `API_URL` — server-side base URL of the API for product-page fetches (falls back to `NEXT_PUBLIC_API_URL`, then `http://localhost:3001`)
 
 Admin (`apps/admin`) needs:

@@ -4,6 +4,7 @@ import {
   adminExportOrders,
   adminGetOrder,
   adminUpdateOrder,
+  adminDownloadInvoice,
 } from "../controllers/order.controller.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
@@ -15,6 +16,7 @@ router.get("/", adminListOrders);
 // Registered ahead of `/:id` so "export" isn't treated as an order id.
 router.get("/export", adminExportOrders);
 router.get("/:id", adminGetOrder);
+router.get("/:id/invoice", adminDownloadInvoice);
 router.patch("/:id", adminUpdateOrder);
 
 export default router;

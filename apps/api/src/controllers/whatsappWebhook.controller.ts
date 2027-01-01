@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { Notification, User } from "@gokaido/database";
+import { CampaignBlast, Notification, User } from "@gokaido/database";
 import { sendSmsFallback } from "../services/notifications.js";
 import { sendWhatsAppText, verifyWhatsAppSignature, whatsappPhoneNumberId } from "../services/whatsapp.js";
 
@@ -75,7 +75,15 @@ async function handleStatus({ id, status, errors }: StatusEvent): Promise<void> 
     await new Promise((resolve) => setTimeout(resolve, 2000));
     notification = await Notification.findOneAndUpdate({ externalId: id, status: "sent" }, update, { new: true });
   }
-  if (notification) await sendSmsFallback(notification);
+  if (!notification) return;
+  // A campaign message Meta took but couldn't deliver counts as failed.
+  if (notification.metadata?.campaign) {
+    await CampaignBlast.updateOne(
+      { _id: notification.metadata.campaign },
+      { $inc: { "stats.sent": -1, "stats.failed": 1 } }
+    );
+  }
+  await sendSmsFallback(notification);
 }
 
 async function handleMessage({ from, type, text, button }: InboundMessage): Promise<void> {

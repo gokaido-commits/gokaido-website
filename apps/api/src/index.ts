@@ -34,6 +34,11 @@ import adminDashboardRouter from "./routes/adminDashboard.js";
 import adminCustomerRouter from "./routes/adminCustomer.js";
 import rewardsRouter from "./routes/rewards.js";
 import whatsappWebhookRouter from "./routes/whatsappWebhook.js";
+import invoiceSettingsRouter from "./routes/invoiceSettings.js";
+import campaignRouter, { unsubscribeRouter } from "./routes/campaign.js";
+import { adminFlashSaleRouter, adminPromotionRouter, promotionRouter } from "./routes/promotion.js";
+import { startCampaignSweep } from "./services/campaigns.js";
+import { startStorefrontSweep } from "./services/storefrontCache.js";
 import { startCartReminderSweep } from "./services/cartReminders.js";
 import { startRewardExpirySweep } from "./services/rewards.js";
 import { errorHandler, rejectForeignOrigins, sanitizeMongoKeys, securityHeaders } from "./middleware/security.js";
@@ -120,6 +125,12 @@ app.use("/api/franchise-enquiries", franchiseEnquiryRouter);
 app.use("/api/admin/franchise-enquiries", adminFranchiseEnquiryRouter);
 app.use("/api/admin/dashboard", adminDashboardRouter);
 app.use("/api/admin/customers", adminCustomerRouter);
+app.use("/api/admin/invoice-settings", invoiceSettingsRouter);
+app.use("/api/admin/campaigns", campaignRouter);
+app.use("/api/admin/promotions", adminPromotionRouter);
+app.use("/api/admin/flash-sales", adminFlashSaleRouter);
+app.use("/api/promotions", promotionRouter);
+app.use("/api/unsubscribe", unsubscribeRouter);
 app.use("/api/rewards", rewardsRouter);
 app.use("/api/webhooks/whatsapp", whatsappWebhookRouter);
 
@@ -145,6 +156,8 @@ if (!process.env.VERCEL) {
       console.log("Connected to MongoDB");
       startRewardExpirySweep();
       startCartReminderSweep();
+      startCampaignSweep();
+      startStorefrontSweep();
       app.listen(port, () => {
         console.log(`API running on http://localhost:${port}`);
       });

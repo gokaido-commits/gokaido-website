@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./Footer.module.css";
 
 /** Spotlight radius as a fraction of the logo's rendered width (≈1.4× the tagline's height). */
@@ -21,11 +21,14 @@ const EASE = 0.18;
 export default function LogoReveal() {
   const rootRef = useRef<HTMLDivElement>(null);
   const hotspotRef = useRef<HTMLDivElement>(null);
+  // Touch screens can't hover, so they never download the second image.
+  const [canHover, setCanHover] = useState(false);
 
   useEffect(() => {
     const root = rootRef.current;
     const hotspot = hotspotRef.current;
-    if (!root || !hotspot) return;
+    if (!root || !hotspot || !window.matchMedia("(hover: hover)").matches) return;
+    setCanHover(true);
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const ease = reduceMotion ? 1 : EASE;
@@ -105,15 +108,17 @@ export default function LogoReveal() {
         sizes="(max-width: 1100px) 100vw, 1020px"
         className={styles.logoMain}
       />
-      <Image
-        src="/footer/logo-tagline-hover.webp"
-        alt=""
-        aria-hidden="true"
-        width={2718}
-        height={857}
-        sizes="(max-width: 1100px) 100vw, 1020px"
-        className={styles.logoHover}
-      />
+      {canHover && (
+        <Image
+          src="/footer/logo-tagline-hover.webp"
+          alt=""
+          aria-hidden="true"
+          width={2718}
+          height={857}
+          sizes="(max-width: 1100px) 100vw, 1020px"
+          className={styles.logoHover}
+        />
+      )}
       <div ref={hotspotRef} className={styles.taglineHotspot} aria-hidden="true" />
     </div>
   );

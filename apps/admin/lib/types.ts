@@ -140,6 +140,9 @@ export interface Product {
   hygieneAndMaintenance?: string;
   protectionDescription?: string;
   protectionStats?: ProtectionStat[];
+  faqs?: { question: string; answer: string }[];
+  hsnCode?: string;
+  gstRate?: number | null;
   variants: ProductVariant[];
   isActive: boolean;
   isFeatured: boolean;
@@ -217,6 +220,7 @@ export interface Order {
   statusHistory: { status: OrderStatus; timestamp: string; note?: string }[];
   trackingNumber?: string;
   courierPartner?: string;
+  invoice?: { number: string; issuedAt: string };
   createdAt: string;
 }
 
@@ -371,4 +375,61 @@ export interface BlogPost extends BlogPostListItem {
   metaTitle?: Localized;
   metaDescription?: Localized;
   sport?: string;
+}
+
+export interface FlashSale {
+  _id: string;
+  name: string;
+  discountPercent: number;
+  scope: "all" | "categories" | "products";
+  categories: string[];
+  products: { _id: string; name: string; slug: string; sport?: string; category?: string; cardImage?: string; images?: string[]; isActive: boolean }[];
+  startsAt: string;
+  endsAt: string;
+  showBar: boolean;
+  isActive: boolean;
+}
+
+export interface Promotion {
+  _id: string;
+  kind: "bar" | "popup";
+  title: string;
+  text?: string;
+  image?: string;
+  couponCode?: string;
+  buttonLabel?: string;
+  buttonUrl?: string;
+  delaySeconds: number;
+  homepageOnly: boolean;
+  showCountdown: boolean;
+  startsAt?: string;
+  endsAt?: string;
+  isActive: boolean;
+}
+
+export type CampaignChannel = "whatsapp" | "sms" | "email";
+
+export interface Campaign {
+  _id: string;
+  name: string;
+  channel: CampaignChannel;
+  segment: { purchaseHistory: "all" | "purchased" | "never_purchased"; rewardTiers: RewardTier[]; inactiveDays?: number };
+  templateId: string;
+  variables: string[];
+  scheduledAt?: string;
+  sentAt?: string;
+  status: "draft" | "scheduled" | "sending" | "sent" | "cancelled";
+  stats: { sent: number; failed: number };
+}
+
+export interface InvoiceSettings {
+  legalName?: string;
+  address?: string;
+  gstin?: string;
+  email?: string;
+  phone?: string;
+  numberPrefix: string;
+  defaultHsnCode?: string;
+  defaultGstRate?: number;
+  footerNote?: string;
 }

@@ -42,8 +42,10 @@ export interface IUser {
   // updatedAt/source are the consent record.
   marketing?: {
     whatsapp: boolean;
+    sms?: boolean;
+    email?: boolean;
     updatedAt?: Date;
-    source?: "signup" | "settings" | "whatsapp_stop";
+    source?: "signup" | "settings" | "whatsapp_stop" | "email_unsubscribe";
   };
 
   isActive: boolean;
@@ -91,8 +93,10 @@ const userSchema = new mongoose.Schema<IUser>(
 
     marketing: {
       whatsapp: { type: Boolean, default: false },
+      sms: { type: Boolean, default: false },
+      email: { type: Boolean, default: false },
       updatedAt: Date,
-      source: { type: String, enum: ["signup", "settings", "whatsapp_stop"] },
+      source: { type: String, enum: ["signup", "settings", "whatsapp_stop", "email_unsubscribe"] },
     },
 
     isActive: { type: Boolean, default: true },

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getLiveSales, onSale, saleFor } from "../services/flashSales.js";
 import { User, Product, Referral, RewardTransaction, mongoose } from "@gokaido/database";
 import { updateProfileSchema, rewardTransactionsQuerySchema } from "../schemas/user.schema.js";
 import { expireDuePoints, getRewardsSummary } from "../services/rewards.js";
@@ -20,7 +21,9 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
   if (notifications?.sms !== undefined) update["notifications.sms"] = notifications.sms;
   if (notifications?.email !== undefined) update["notifications.email"] = notifications.email;
   if (marketing) {
-    update["marketing.whatsapp"] = marketing.whatsapp;
+    for (const channel of ["whatsapp", "sms", "email"] as const) {
+      if (marketing[channel] !== undefined) update[`marketing.${channel}`] = marketing[channel];
+    }
     update["marketing.updatedAt"] = new Date();
     update["marketing.source"] = "settings";
   }
@@ -46,9 +49,17 @@ export async function getWishlist(req: Request, res: Response): Promise<void> {
       path: "wishlist",
       select: "name slug images cardImage category subcategory variants isActive avgRating reviewCount",
     })
-    .lean()) as { wishlist?: unknown[] } | null;
+    .lean()) as {
+    wishlist?: { _id: unknown; category: string; variants: { basePrice: number; mrp?: number }[] }[];
+  } | null;
 
-  res.json({ wishlist: user?.wishlist ?? [] });
+  const sales = await getLiveSales();
+  res.json({
+    wishlist: (user?.wishlist ?? []).map((p) => {
+      const sale = saleFor(sales, p);
+      return { ...p, variants: p.variants.map((v) => onSale(v, sale)) };
+    }),
+  });
 }
 
 /** Just the ids, for the hearts on product cards: every storefront visit by a logged-in customer asks for this. */

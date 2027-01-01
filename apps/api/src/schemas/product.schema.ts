@@ -45,6 +45,8 @@ export const productListQuerySchema = z.object({
   featured: queryBoolean.optional(),
   newArrival: queryBoolean.optional(),
   bestseller: queryBoolean.optional(),
+  // Only products in a running flash sale.
+  onSale: queryBoolean.optional(),
   // Only honored for admin/superadmin callers — see listProducts. Public
   // listings always see active-only regardless of this value.
   status: z.enum(["active", "inactive", "all"]).optional(),
@@ -85,6 +87,11 @@ export const protectionStatSchema = z.object({
   percent: z.coerce.number().min(0).max(100).optional(),
 });
 
+const faqSchema = z.object({
+  question: z.string().trim().min(1, "FAQ question is required").max(300),
+  answer: z.string().trim().min(1, "FAQ answer is required").max(2000),
+});
+
 export const createProductSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z
@@ -122,6 +129,16 @@ export const createProductSchema = z.object({
   replacementInterval: z.string().trim().optional(),
   safetyOutcome: z.string().trim().optional(),
   legalDisclaimer: z.string().trim().optional(),
+
+  faqs: z.array(faqSchema).max(20, "At most 20 FAQs per product").optional(),
+
+  // GST invoice details; "" / null go back to the store-wide defaults.
+  hsnCode: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}|\d{6}|\d{8})?$/, "HSN code must be 4, 6 or 8 digits")
+    .optional(),
+  gstRate: z.coerce.number().min(0).max(40, "GST rate must be 0-40%").nullable().optional(),
 
   metaTitle: z.string().trim().optional(),
   metaDescription: z.string().trim().optional(),

@@ -6,6 +6,9 @@ import { getCollection } from "../../lib/collections/getCollection";
 // Rendered on first request, then served from cache and refreshed in the background.
 export const revalidate = 300;
 
+// Nothing at build time; having this at all is what lets Next keep the finished page after the first visit.
+export const generateStaticParams = () => [];
+
 interface PageProps {
   params: Promise<{ category: string }>;
 }

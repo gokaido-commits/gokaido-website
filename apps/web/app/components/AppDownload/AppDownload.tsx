@@ -27,10 +27,10 @@ function StoreBadges({ playStoreUrl, appStoreUrl, className }: AppDownloadProps 
   return (
     <div className={className}>
       <a href={playStoreUrl} target="_blank" rel="noopener noreferrer" aria-label="Get it on Google Play" className={badgeClass}>
-        <img src="/footer/app-badge-google-play.png" alt="Get it on Google Play" className="block h-auto w-full rounded-sm" />
+        <img src="/footer/app-badge-google-play.png" width={300} height={90} loading="lazy" alt="Get it on Google Play" className="block h-auto w-full rounded-sm" />
       </a>
       <a href={appStoreUrl} target="_blank" rel="noopener noreferrer" aria-label="Download on the App Store" className={badgeClass}>
-        <img src="/footer/app-badge-app-store.png" alt="Download on the App Store" className="block h-auto w-full rounded-sm" />
+        <img src="/footer/app-badge-app-store.png" width={300} height={90} loading="lazy" alt="Download on the App Store" className="block h-auto w-full rounded-sm" />
       </a>
     </div>
   );

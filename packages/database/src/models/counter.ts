@@ -19,11 +19,13 @@ const counterSchema = new mongoose.Schema<ICounter>(
 export const Counter =
   mongoose.models.Counter ?? mongoose.model<ICounter>("Counter", counterSchema);
 
-export async function nextSequence(key: string): Promise<number> {
+// Pass the session when the number must not be lost if the transaction rolls
+// back (invoice numbers can't have gaps).
+export async function nextSequence(key: string, session?: mongoose.ClientSession): Promise<number> {
   const doc = (await Counter.findOneAndUpdate(
     { _id: key },
     { $inc: { seq: 1 } },
-    { new: true, upsert: true }
+    { new: true, upsert: true, session }
   ).lean()) as ICounter | null;
   return doc!.seq;
 }

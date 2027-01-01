@@ -38,6 +38,11 @@ export interface IProtectionStat {
   percent?: number;
 }
 
+export interface IProductFaq {
+  question: string;
+  answer: string;
+}
+
 export interface IProduct {
   name: string;
   slug: string;
@@ -82,6 +87,13 @@ export interface IProduct {
   replacementInterval?: string;
   safetyOutcome?: string;
   legalDisclaimer?: string;
+
+  // Shown on the product page ahead of the store-wide FAQs.
+  faqs: IProductFaq[];
+
+  // GST invoice details; InvoiceSettings' defaults apply when unset.
+  hsnCode?: string;
+  gstRate?: number;
 
   // SEO
   metaTitle?: string;
@@ -129,6 +141,14 @@ const protectionStatSchema = new mongoose.Schema<IProtectionStat>(
     heading: { type: String, required: true },
     subheading: { type: String, default: "" },
     percent: { type: Number, min: 0, max: 100 },
+  },
+  { _id: false }
+);
+
+const faqSchema = new mongoose.Schema<IProductFaq>(
+  {
+    question: { type: String, required: true, trim: true },
+    answer: { type: String, required: true, trim: true },
   },
   { _id: false }
 );
@@ -181,6 +201,11 @@ const productSchema = new mongoose.Schema<IProduct>(
     replacementInterval: String,
     safetyOutcome: String,
     legalDisclaimer: String,
+
+    faqs: { type: [faqSchema], default: [] },
+
+    hsnCode: String,
+    gstRate: { type: Number, min: 0, max: 40 },
 
     metaTitle: String,
     metaDescription: String,

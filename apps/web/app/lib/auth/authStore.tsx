@@ -22,8 +22,8 @@ export interface AuthUser {
   rewardPoints: number;
   referralCode?: string;
   notifications?: { whatsapp: boolean; sms: boolean; email: boolean };
-  /** Opt-in to promotional WhatsApp messages (bag reminders, offers). Off unless turned on. */
-  marketing?: { whatsapp: boolean };
+  /** Opt-ins to promotional messages (offers, bag reminders), per channel. Off unless turned on. */
+  marketing?: { whatsapp: boolean; sms?: boolean; email?: boolean };
 }
 
 interface Tokens {
@@ -51,12 +51,13 @@ export class ApiRequestError extends Error {
   }
 }
 
-/** Unauthenticated call to the API (`path` is relative to `/api`). Throws ApiRequestError with the API's own message. */
+/** Unauthenticated call to the API (`path` is relative to `/api`). Throws ApiRequestError with the API's own message. PDFs come back as a Blob. */
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}/api${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
   });
+  if (res.ok && res.headers.get("Content-Type")?.startsWith("application/pdf")) return (await res.blob()) as T;
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new ApiRequestError(res.status, body.error ?? "Something went wrong. Please try again.");
   return body as T;

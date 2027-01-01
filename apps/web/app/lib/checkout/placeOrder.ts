@@ -74,6 +74,13 @@ export function validateCustomerInfo(info: CustomerInfo, { requireEmail = true }
   return null;
 }
 
+/** The bag was priced differently from what the order would charge. Carries today's prices. */
+export class PricesChangedError extends Error {
+  constructor(readonly prices: Map<string, number>) {
+    super("Some prices have changed since you added these items. Your bag is updated: please check the new total and place the order again.");
+  }
+}
+
 async function syncServerCart(request: Request, items: CartItem[]) {
   const unorderable = items.find((item) => !item.productId);
   if (unorderable) {
@@ -81,17 +88,21 @@ async function syncServerCart(request: Request, items: CartItem[]) {
   }
 
   await request("/cart", { method: "DELETE" });
+  const prices = new Map<string, number>();
   for (const item of items) {
     try {
-      await request("/cart/items", {
+      const { cart } = await request<{ cart: { items: { variantSku: string; unitPrice: number }[] } }>("/cart/items", {
         method: "POST",
         body: JSON.stringify({ productId: item.productId, variantSku: item.id, quantity: item.quantity }),
       });
+      for (const line of cart.items) prices.set(line.variantSku, line.unitPrice);
     } catch (err) {
       if (err instanceof ApiRequestError) throw new Error(`${item.name} (${item.size}): ${err.message}`);
       throw err;
     }
   }
+  // Never charge a total the customer hasn't seen.
+  if (items.some((item) => (prices.get(item.id) ?? item.price) !== item.price)) throw new PricesChangedError(prices);
 }
 
 function toShippingAddress(customer: CustomerInfo) {

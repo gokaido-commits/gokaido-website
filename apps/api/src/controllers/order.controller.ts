@@ -41,7 +41,11 @@ import {
   verifyInboundHash,
   getSecretKey,
 } from "../services/iciciPg.js";
-import { notifyOrder, type OrderEvent } from "../services/notifications.js";
+import { notifyInvoice, notifyOrder, type OrderEvent } from "../services/notifications.js";
+import { InvoiceUnavailableError, canInvoice, issueInvoice, renderInvoicePdf, verifyInvoiceKey } from "../services/invoice.js";
+import { getLiveSales } from "../services/flashSales.js";
+import { unitPriceOf } from "./cart.controller.js";
+import type { LeanVariant } from "./product.controller.js";
 
 const SITE_URL = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const API_PUBLIC_URL = (process.env.API_PUBLIC_URL ?? "http://localhost:3001").replace(/\/$/, "");
@@ -230,6 +234,29 @@ async function cancelOrder(order: mongoose.HydratedDocument<IOrder>): Promise<vo
   order.status = "cancelled";
 }
 
+/** Updates lines whose price is no longer one the product sells at. Returns whether any changed. */
+async function refreshCartPrices(items: ICartItem[]): Promise<boolean> {
+  const [products, sales] = await Promise.all([
+    Product.find({ _id: { $in: items.map((i) => i.product) } })
+      .select("category variants.sku variants.basePrice variants.regionPrices")
+      .lean<{ _id: unknown; category: string; variants: LeanVariant[] }[]>(),
+    getLiveSales(),
+  ]);
+  let changed = false;
+  for (const item of items) {
+    const product = products.find((p) => String(p._id) === String(item.product));
+    const variant = product?.variants.find((v) => v.sku === item.variantSku);
+    if (!product || !variant) continue; // the stock reservation refuses it
+    const valid = [undefined, ...Object.keys(variant.regionPrices ?? {})].map((region) =>
+      unitPriceOf(product, variant, sales, region)
+    );
+    if (valid.includes(item.unitPrice)) continue;
+    item.unitPrice = valid[0]!;
+    changed = true;
+  }
+  return changed;
+}
+
 export async function createOrder(req: Request, res: Response): Promise<void> {
   const filter = resolveOwnerFilter(req);
   if (!filter) {
@@ -301,6 +328,17 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
 
   if (!req.user && !parsed.data.guestName) {
     res.status(400).json({ error: "guestName is required for guest checkout" });
+    return;
+  }
+
+  // The cart keeps the price from when each line was added. If a flash sale has
+  // ended (or the price was edited) since, put today's price on it and let the
+  // customer see the new total before paying.
+  if (await refreshCartPrices(cart.items as ICartItem[])) {
+    cart.appliedCoupon = undefined;
+    cart.couponDiscount = 0;
+    await cart.save();
+    res.status(409).json({ error: "Some prices have changed. Please check your bag and try again." });
     return;
   }
 
@@ -499,6 +537,72 @@ export async function paymentAdvice(req: Request, res: Response): Promise<void> 
   res.sendStatus(200);
 }
 
+async function sendInvoice(res: Response, order: IOrder): Promise<void> {
+  const pdf = await renderInvoicePdf(order);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename=Gokaido-${order.invoice!.number.replace(/\//g, "-")}.pdf`);
+  res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(pdf);
+}
+
+// Customers get the invoice once the order has shipped. An order that shipped
+// before the store's GST details were filled in gets its invoice here.
+export async function downloadInvoice(req: Request, res: Response): Promise<void> {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    res.status(404).json({ error: "Order not found" });
+    return;
+  }
+  const order = await Order.findOne({ _id: req.params.id, user: req.user!.id });
+  await customerInvoice(order, res);
+}
+
+// The link in the invoice email: no login, so guests can use it too. The key
+// is an HMAC of the order id.
+export async function downloadInvoiceByKey(req: Request, res: Response): Promise<void> {
+  const { id, key } = req.params;
+  const valid = mongoose.Types.ObjectId.isValid(id) && verifyInvoiceKey(id!, key!);
+  await customerInvoice(valid ? await Order.findById(id) : null, res);
+}
+
+async function customerInvoice(order: mongoose.HydratedDocument<IOrder> | null, res: Response): Promise<void> {
+  if (!order) {
+    res.status(404).json({ error: "Order not found" });
+    return;
+  }
+  const shipped = order.status === "shipped" || order.status === "delivered";
+  if (!order.invoice && !(shipped && canInvoice(order))) {
+    res.status(404).json({ error: "The invoice is ready once your order has shipped" });
+    return;
+  }
+  try {
+    order.invoice ??= await issueInvoice(order._id);
+  } catch (err) {
+    if (!(err instanceof InvoiceUnavailableError)) throw err;
+    res.status(404).json({ error: "The invoice isn't ready yet. Please try again later" });
+    return;
+  }
+  await sendInvoice(res, order);
+}
+
+// Admin: any paid order, so it can be printed and packed before shipping.
+// The first download issues the invoice number.
+export async function adminDownloadInvoice(req: Request, res: Response): Promise<void> {
+  const order = mongoose.Types.ObjectId.isValid(req.params.id) ? await Order.findById(req.params.id) : null;
+  if (!order) {
+    res.status(404).json({ error: "Order not found" });
+    return;
+  }
+  try {
+    order.invoice ??= await issueInvoice(order._id);
+  } catch (err) {
+    if (!(err instanceof InvoiceUnavailableError)) throw err;
+    res.status(400).json({ error: err.message });
+    return;
+  }
+  await sendInvoice(res, order);
+}
+
 export async function listMyOrders(req: Request, res: Response): Promise<void> {
   const orders = await Order.find({ user: req.user!.id }).sort({ createdAt: -1 });
   res.json({ orders });
@@ -667,6 +771,8 @@ export async function adminListOrders(req: Request, res: Response): Promise<void
 type ExportOrder = IOrder & { user?: { name?: string; mobile?: string; email?: string } };
 type ExportItem = IOrder["items"][number] & { order: ExportOrder };
 
+const invoiceSum = (o: ExportOrder, key: "taxable" | "cgst" | "sgst" | "igst") =>
+  o.invoice && Math.round(o.invoice.lines.reduce((sum, l) => sum + l[key], 0) * 100) / 100;
 const customerName = (o: ExportOrder) => o.guestName ?? o.user?.name ?? o.shippingAddress?.name;
 const customerMobile = (o: ExportOrder) => o.guestMobile ?? o.user?.mobile ?? o.shippingAddress?.mobile;
 
@@ -710,6 +816,12 @@ export async function adminExportOrders(req: Request, res: Response): Promise<vo
       { header: "Points earned", value: (o) => o.rewardPointsEarned },
       { header: "Tier", value: (o) => o.rewardTier },
       { header: "Total", format: "money", value: (o) => o.total },
+      { header: "Invoice number", width: 20, value: (o) => o.invoice?.number },
+      { header: "Invoice date", format: "date", width: 18, value: (o) => o.invoice?.issuedAt },
+      { header: "Taxable value", format: "money", value: (o) => invoiceSum(o, "taxable") },
+      { header: "CGST", format: "money", value: (o) => invoiceSum(o, "cgst") },
+      { header: "SGST", format: "money", value: (o) => invoiceSum(o, "sgst") },
+      { header: "IGST", format: "money", value: (o) => invoiceSum(o, "igst") },
       {
         header: "Ship to",
         width: 40,
@@ -814,6 +926,16 @@ export async function adminUpdateOrder(req: Request, res: Response): Promise<voi
 
   await order.save();
   if (statusChanged) notifyStatus(order);
+  // GST wants the invoice out with the goods, so shipping issues it. Missing
+  // invoice details mustn't stop a parcel: it can be issued later.
+  if (statusChanged && order.status === "shipped") {
+    try {
+      order.invoice = await issueInvoice(order._id);
+      notifyInvoice(order);
+    } catch (err) {
+      if (!(err instanceof InvoiceUnavailableError)) console.error("[invoice] issue failed:", err);
+    }
+  }
   await order.populate({ path: "user", select: "name mobile email" });
   res.json({ order });
 }

@@ -5,6 +5,9 @@ import SiteFooter from "./components/Footer/SiteFooter";
 import CartToast from "./components/CartToast/CartToast";
 import WhatsAppButton from "./components/WhatsAppButton/WhatsAppButton";
 import CookieConsent from "./components/CookieConsent/CookieConsent";
+import PromoPopup from "./components/Promotions/PromoPopup";
+import CartPrices from "./lib/cartPrices";
+import { getPromotions } from "./lib/promotions";
 import { CartProvider } from "./lib/cartStore";
 import { WishlistProvider } from "./lib/wishlistStore";
 import { QuickAddProvider } from "./components/QuickAdd/QuickAdd";
@@ -12,7 +15,7 @@ import CartSync from "./lib/cartSync";
 import { AuthProvider } from "./lib/auth/authStore";
 import { getBestsellers, getCategories } from "./lib/catalog";
 import { getTrendingSearches, getWhatsAppContact } from "./lib/homepage";
-import { geist, montserrat, roboto } from "./fonts";
+import { geist, montserrat, roboto, rupeeMontserrat, rupeeRoboto } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -33,30 +36,38 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   // Navbar data — each falls back to placeholders (lib/fallbacks.ts) if the API is down or empty.
-  const [categories, trendingSearches, bestsellers, whatsapp] = await Promise.all([
+  const [categories, trendingSearches, bestsellers, whatsapp, promotions] = await Promise.all([
     getCategories(),
     getTrendingSearches(),
     getBestsellers(4),
     getWhatsAppContact(),
+    getPromotions(),
   ]);
 
   return (
-    <html lang="en" className={`${montserrat.variable} ${roboto.variable} ${geist.variable}`}>
+    <html
+      lang="en"
+      className={`${montserrat.variable} ${roboto.variable} ${geist.variable} ${rupeeMontserrat.variable} ${rupeeRoboto.variable}`}
+      data-promo-bar={promotions.bar ? "" : undefined}
+    >
       <body className="bg-ink font-sans text-paper antialiased">
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>
               <QuickAddProvider>
                 <CartSync />
+                <CartPrices />
                 <Navbar
                   categories={categories.map((c) => ({ key: c.slug, label: c.name, href: c.href }))}
                   trendingSearches={trendingSearches}
                   bestsellers={bestsellers.products}
+                  promo={promotions.bar}
                 />
                 {children}
                 <CartToast />
                 <WhatsAppButton number={whatsapp.number} message={whatsapp.message} />
                 <CookieConsent />
+                {promotions.popup && <PromoPopup key={promotions.popup._id} promo={promotions.popup} />}
                 <SiteFooter>
                   <Footer />
                 </SiteFooter>

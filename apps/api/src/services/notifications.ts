@@ -1,4 +1,5 @@
 import { Notification, Order, User, type INotification, type IOrder, type NotificationChannel } from "@gokaido/database";
+import { invoiceUrl } from "./invoice.js";
 import { sendFlowSms, sendTemplateEmail } from "./msg91.js";
 import { sendWhatsAppTemplate } from "./whatsapp.js";
 
@@ -160,6 +161,40 @@ export function notifyOrder(order: IOrder, event: OrderEvent): void {
       console.error(`[notifications] ${event} for ${order.orderNumber} failed:`, err);
     }
   })();
+}
+
+/**
+ * Emails a login-free link to the invoice (MSG91_EMAIL_INVOICE; variables
+ * name, orderNumber, invoiceNumber, invoiceUrl). Fire-and-forget, like notifyOrder.
+ */
+export function notifyInvoice(order: IOrder & { _id: unknown }): void {
+  const templateId = process.env.MSG91_EMAIL_INVOICE;
+  if (!templateId || !order.invoice) return;
+  const { number } = order.invoice;
+  void (async () => {
+    const recipient = await resolveRecipient(order);
+    if (!recipient.email || !recipient.prefs.email) return;
+    const vars = { name: recipient.name, orderNumber: order.orderNumber, invoiceNumber: number };
+    const log = {
+      user: recipient.userId,
+      channel: "email",
+      type: "invoice",
+      to: recipient.email,
+      body: templateId,
+      metadata: { orderNumber: order.orderNumber, vars },
+    };
+    try {
+      await sendTemplateEmail({ email: recipient.email, name: recipient.name }, templateId, {
+        ...vars,
+        invoiceUrl: invoiceUrl(order._id),
+      });
+      await Notification.create({ ...log, status: "sent", sentAt: new Date() });
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[notifications] invoice email for ${order.orderNumber} failed:`, error);
+      await Notification.create({ ...log, status: "failed", error });
+    }
+  })().catch((err) => console.error(`[notifications] invoice email for ${order.orderNumber} failed:`, err));
 }
 
 /** SMS for an order update whose WhatsApp message Meta reported as undelivered. Other message types get none. */

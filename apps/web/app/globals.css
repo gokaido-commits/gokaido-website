@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-roboto);
-  --font-heading: var(--font-montserrat);
+  --font-sans: var(--font-rupee-roboto), var(--font-roboto);
+  --font-heading: var(--font-rupee-montserrat), var(--font-montserrat);
 
   --color-ink: #050505;
   --color-panel: #0b0a09;
@@ -16,14 +16,20 @@
 :root {
   /* Must match the real header: 50px logo + 9px/10px padding. Navbar.tsx
      re-measures it on mount/resize; this is the pre-hydration value. */
-  --navbar-h: 69px;
+  --promo-bar-h: 0px;
+  --navbar-h: calc(69px + var(--promo-bar-h));
 }
 
 @media (max-width: 480px) {
   :root {
-    /* 43px icons + 11px/12px padding. */
-    --navbar-h: 66px;
+    /* 54px logo + 11px/12px padding. */
+    --navbar-h: calc(77px + var(--promo-bar-h));
   }
+}
+
+/* Announcement strip (Promotions/PromoBar.tsx, h-9 at a 16px or fluid root size). */
+:root[data-promo-bar] {
+  --promo-bar-h: 2.25rem;
 }
 
 /* Hide every scrollbar (Windows shows chunky always-on bars; scrolling still works). */

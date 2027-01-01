@@ -75,6 +75,7 @@ export default function ProductGallery({
                 alt={`${productName} — ${activeColor.name}`}
                 fill
                 priority={isFirstImage}
+                fetchPriority={isFirstImage ? "high" : undefined}
                 sizes="100vw"
                 className="object-cover object-center"
                 unoptimized={leftImage.endsWith(".svg")}
@@ -244,6 +245,7 @@ function MobileCarousel({
               alt={`${productName} — ${color.name}`}
               fill
               priority={index === 0}
+              fetchPriority={index === 0 ? "high" : undefined}
               sizes="100vw"
               className="object-cover object-center"
               unoptimized={image.endsWith(".svg")}

@@ -134,6 +134,7 @@ export default function ProductPageClient({
         sku: v.sku,
         price: v.price,
         priceCurrency: "INR",
+        ...(product.flashSale && { priceValidUntil: product.flashSale.endsAt }),
         availability: v.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
         url: `${SITE_URL}${buildUrl(currentColorSlug, v.size)}`,
       })),
@@ -182,6 +183,7 @@ export default function ProductPageClient({
           description={product.description}
           price={activeVariant?.price ?? product.variants[0].price}
           mrp={activeVariant?.mrp ?? product.variants[0].mrp}
+          flashSale={product.flashSale}
           rating={{ average: product.reviewSummary.average, count: product.reviewSummary.totalCount }}
           colors={product.colors}
           activeColorSlug={currentColorSlug}

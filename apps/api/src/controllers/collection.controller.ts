@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Category, Subcategory, Color, Product } from "@gokaido/database";
+import { getLiveSales, onSale, saleFor } from "../services/flashSales.js";
 
 // Products shown per subcategory section; `total` tells the storefront whether to link to "view all".
 const PRODUCTS_PER_SUBCATEGORY = 24;
@@ -10,7 +11,7 @@ type AggProduct = {
   name: string;
   slug: string;
   cardImage: string;
-  variants: { color: string; basePrice: number }[];
+  variants: { color: string; basePrice: number; mrp?: number }[];
 };
 type CategoryDoc = { _id: unknown; name: string; slug: string; description?: string; image?: string };
 type SubcategoryDoc = { name: string; slug: string; description?: string; image?: string; icon?: string };
@@ -53,7 +54,7 @@ export async function getCollection(req: Request, res: Response): Promise<void> 
             $map: {
               input: { $filter: { input: "$variants", cond: "$$this.isActive" } },
               as: "v",
-              in: { color: "$$v.color", basePrice: "$$v.basePrice" },
+              in: { color: "$$v.color", basePrice: "$$v.basePrice", mrp: "$$v.mrp" },
             },
           },
         },
@@ -64,6 +65,7 @@ export async function getCollection(req: Request, res: Response): Promise<void> 
     ]),
   ])) as unknown as [SubcategoryDoc[], ColorDoc[], AggGroup[]];
 
+  const sales = await getLiveSales();
   const colorByName = new Map(colors.map((c) => [c.name.trim().toLowerCase(), c]));
   const groupBySub = new Map(groups.map((g) => [g._id, g]));
 
@@ -80,6 +82,10 @@ export async function getCollection(req: Request, res: Response): Promise<void> 
         image: sub.image ?? group.products[0]?.cardImage ?? null,
         total: group.total,
         products: group.products.map((p) => {
+          const sale = saleFor(sales, { _id: p._id, category: slug });
+          const cheapest = p.variants
+            .map((v) => onSale(v, sale))
+            .reduce((min, v) => (v.basePrice < min.basePrice ? v : min));
           const seen = new Map<string, { name: string; hex: string }>();
           for (const v of p.variants) {
             const known = colorByName.get(v.color.trim().toLowerCase());
@@ -91,7 +97,8 @@ export async function getCollection(req: Request, res: Response): Promise<void> 
             slug: p.slug,
             name: p.name,
             image: p.cardImage,
-            price: Math.min(...p.variants.map((v) => v.basePrice)),
+            price: cheapest.basePrice,
+            mrp: cheapest.mrp && cheapest.mrp > cheapest.basePrice ? cheapest.mrp : null,
             colors: [...seen.values()],
           };
         }),

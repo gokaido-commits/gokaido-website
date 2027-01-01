@@ -1,4 +1,5 @@
 import { Category, Color, Product, Subcategory, mongoose } from "@gokaido/database";
+import { getLiveSales, saleFor, salePrice } from "./flashSales.js";
 import { chatJson, createEmbeddings, isOpenAIConfigured } from "./openai.js";
 import { escapeRegex } from "../utils/regex.js";
 
@@ -347,11 +348,21 @@ export async function searchProductIds(
 export type ProductSuggestion = { name: string; slug: string; cardImage?: string; minPrice?: number };
 
 const SUGGEST_LIMIT = 6;
-const SUGGEST_PROJECTION = { _id: 0, name: 1, slug: 1, cardImage: 1, minPrice: { $min: "$variants.basePrice" } };
+const SUGGEST_PROJECTION = { category: 1, name: 1, slug: 1, cardImage: 1, minPrice: { $min: "$variants.basePrice" } };
+
+type SuggestionDoc = ProductSuggestion & { _id: unknown; category: string };
 
 export async function suggestProducts(q: string): Promise<ProductSuggestion[]> {
+  const [docs, sales] = await Promise.all([findSuggestions(q), getLiveSales()]);
+  return docs.map(({ _id, category, ...doc }) => ({
+    ...doc,
+    ...(doc.minPrice != null && { minPrice: salePrice(doc.minPrice, saleFor(sales, { _id, category })) }),
+  }));
+}
+
+async function findSuggestions(q: string): Promise<SuggestionDoc[]> {
   try {
-    return await Product.aggregate<ProductSuggestion>([
+    return await Product.aggregate<SuggestionDoc>([
       {
         $search: {
           index: TEXT_SEARCH_INDEX,
@@ -371,7 +382,7 @@ export async function suggestProducts(q: string): Promise<ProductSuggestion[]> {
   } catch (err) {
     // Atlas Search index missing — plain substring match on the name.
     console.error("[search] autocomplete $search failed, falling back to regex:", (err as Error).message);
-    return Product.aggregate<ProductSuggestion>([
+    return Product.aggregate<SuggestionDoc>([
       { $match: { isActive: true, name: { $regex: escapeRegex(q), $options: "i" } } },
       { $limit: SUGGEST_LIMIT },
       { $project: SUGGEST_PROJECTION },

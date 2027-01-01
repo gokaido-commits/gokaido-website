@@ -113,6 +113,12 @@ const sections: LegalSection[] = [
               "Until cleared",
             ],
             [
+              <code key="k">gokaido:promos-closed</code>,
+              "Remembers which announcements and offers You closed, so We don't show them to You again.",
+              "Functional · local storage",
+              "Until cleared",
+            ],
+            [
               <code key="k">gokaido:hero-intro:…</code>,
               "Plays a product page's opening animation only once per visit.",
               "Functional · session storage",

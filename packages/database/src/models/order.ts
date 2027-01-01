@@ -38,6 +38,40 @@ export interface IAddressSnapshot {
   pincode: string;
 }
 
+// One GST invoice row. Prices are GST-inclusive, so `taxable` + the taxes
+// always equals `total`.
+export interface IInvoiceLine {
+  description: string;
+  sku?: string;
+  hsnCode: string;
+  quantity: number;
+  // Price paid for the line after its share of any coupon.
+  total: number;
+  gstRate: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  isGift?: boolean;
+}
+
+// Frozen when issued, so later edits to products or the seller's details never
+// change an invoice that's already out.
+export interface IOrderInvoice {
+  number: string;
+  issuedAt: Date;
+  seller: {
+    legalName: string;
+    address: string;
+    gstin: string;
+    email?: string;
+    phone?: string;
+    footerNote?: string;
+  };
+  placeOfSupply: string;
+  lines: IInvoiceLine[];
+}
+
 export interface IOrder {
   orderNumber: string;
   user?: mongoose.Types.ObjectId;
@@ -91,7 +125,7 @@ export interface IOrder {
 
   trackingNumber?: string;
   courierPartner?: string;
-  invoiceUrl?: string;
+  invoice?: IOrderInvoice;
 
   createdAt: Date;
   updatedAt: Date;
@@ -123,6 +157,39 @@ const orderItemSchema = new mongoose.Schema<IOrderItem>(
     totalPrice: { type: Number, required: true },
     isGift: { type: Boolean, default: undefined },
     pointsCost: Number,
+  },
+  { _id: false }
+);
+
+const invoiceSchema = new mongoose.Schema<IOrderInvoice>(
+  {
+    number: { type: String, required: true },
+    issuedAt: { type: Date, required: true },
+    seller: {
+      legalName: String,
+      address: String,
+      gstin: String,
+      email: String,
+      phone: String,
+      footerNote: String,
+    },
+    placeOfSupply: String,
+    lines: [
+      {
+        _id: false,
+        description: String,
+        sku: String,
+        hsnCode: String,
+        quantity: Number,
+        total: Number,
+        gstRate: Number,
+        taxable: Number,
+        cgst: Number,
+        sgst: Number,
+        igst: Number,
+        isGift: { type: Boolean, default: undefined },
+      },
+    ],
   },
   { _id: false }
 );
@@ -187,7 +254,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
 
     trackingNumber: String,
     courierPartner: String,
-    invoiceUrl: String,
+    invoice: invoiceSchema,
   },
   { timestamps: true }
 );
@@ -197,6 +264,10 @@ orderSchema.index({ status: 1 });
 // Trailing-year spend for the membership tier.
 orderSchema.index({ user: 1, "payment.status": 1, "payment.paidAt": -1 });
 orderSchema.index({ "payment.txnID": 1 });
+orderSchema.index(
+  { "invoice.number": 1 },
+  { unique: true, partialFilterExpression: { "invoice.number": { $type: "string" } } }
+);
 
 export const Order =
   mongoose.models.Order ?? mongoose.model<IOrder>("Order", orderSchema);

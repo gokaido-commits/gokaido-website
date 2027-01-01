@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, downloadFile } from "../lib/api";
 import type { Order, OrderStatus } from "../lib/types";
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -77,6 +77,22 @@ export default function OrderDetail({ order, onBack, onUpdated }: Props) {
       onUpdated(res.order);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save tracking info");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleInvoice() {
+    setError(null);
+    setSaving(true);
+    try {
+      await downloadFile(`/api/admin/orders/${order._id}/invoice`, `invoice-${order.orderNumber}.pdf`);
+      if (!order.invoice) {
+        const res = await api.get<{ order: Order }>(`/api/admin/orders/${order._id}`);
+        onUpdated(res.order);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't download the invoice");
     } finally {
       setSaving(false);
     }
@@ -274,6 +290,22 @@ export default function OrderDetail({ order, onBack, onUpdated }: Props) {
               {!customer && "Guest checkout"}
             </div>
           </div>
+
+          {(order.invoice || (order.payment.status === "paid" && order.status !== "cancelled")) && (
+            <div className="panel">
+              <h2>GST invoice</h2>
+              <p className="form-hint">
+                {order.invoice
+                  ? order.status === "cancelled"
+                    ? `${order.invoice.number}. The order was cancelled after this was issued, so your accountant needs to raise a credit note.`
+                    : order.invoice.number
+                  : "Issued when the order ships, or now if you download it. The number can't be changed after that."}
+              </p>
+              <button type="button" onClick={handleInvoice} disabled={saving}>
+                {order.invoice ? "Download invoice" : "Issue and download"}
+              </button>
+            </div>
+          )}
 
           <div className="panel">
             <h2>Shipping address</h2>

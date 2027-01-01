@@ -12,6 +12,10 @@ export function whatsappPhoneNumberId(): string | undefined {
   return process.env.WHATSAPP_PHONE_NUMBER_ID || undefined;
 }
 
+export function isWhatsAppConfigured(): boolean {
+  return Boolean(process.env.WHATSAPP_ACCESS_TOKEN && whatsappPhoneNumberId());
+}
+
 // Country code + number, no "+": 10-digit Indian numbers get "91".
 export function toWhatsAppNumber(mobile: string): string {
   const digits = mobile.replace(/\D/g, "");

@@ -55,6 +55,9 @@ export const bulkProductRowSchema = z.object({
     .toLowerCase()
     .pipe(z.enum(["prime", "elite", "gold"], { message: "giftMinTier must be prime, elite or gold" }))
     .optional(),
+  // GST invoice details (product-level, first row); blank = the store default.
+  hsnCode: z.coerce.string().trim().optional(),
+  gstRate: z.coerce.number().min(0).max(40).optional(),
   sku: z.string().trim().min(1),
   color: z.string().trim().min(1),
   size: z.string().trim().min(1),
@@ -97,6 +100,8 @@ export const BULK_TEMPLATE_HEADERS = [
   "isBestseller",
   "isGift",
   "giftMinTier",
+  "hsnCode",
+  "gstRate",
   "sku",
   "color",
   "size",

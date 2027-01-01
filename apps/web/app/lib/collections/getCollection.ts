@@ -22,6 +22,7 @@ interface ApiCollection {
       name: string;
       image: string;
       price: number;
+      mrp?: number | null;
       colors: { name: string; hex: string }[];
     }[];
   }[];
@@ -71,6 +72,7 @@ export const getCollection = cache(async (categorySlug: string): Promise<Collect
         title: p.name,
         subtitle: s.name,
         price: formatPrice(p.price),
+        originalPrice: p.mrp ? formatPrice(p.mrp) : undefined,
         colors: p.colors,
         href: `/products/${p.slug}`,
       })),

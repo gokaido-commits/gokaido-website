@@ -17,7 +17,10 @@ export const updateProfileSchema = z.object({
       email: z.boolean().optional(),
     })
     .optional(),
-  marketing: z.object({ whatsapp: z.boolean() }).optional(),
+  marketing: z
+    .object({ whatsapp: z.boolean().optional(), sms: z.boolean().optional(), email: z.boolean().optional() })
+    .refine((m) => Object.values(m).some((v) => v !== undefined))
+    .optional(),
 });
 
 export const rewardTransactionsQuerySchema = z.object({

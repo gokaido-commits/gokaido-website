@@ -106,6 +106,9 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
   const [isBestseller, setIsBestseller] = useState(product?.isBestseller ?? false);
   const [giftEnabled, setGiftEnabled] = useState(product?.gift?.enabled ?? false);
   const [giftMinTier, setGiftMinTier] = useState<RewardTier>(product?.gift?.minTier ?? "prime");
+  const [faqs, setFaqs] = useState(product?.faqs ?? []);
+  const [hsnCode, setHsnCode] = useState(product?.hsnCode ?? "");
+  const [gstRate, setGstRate] = useState(product?.gstRate != null ? String(product.gstRate) : "");
   const [images, setImages] = useState<string[]>(product?.images ?? []);
   const [cardImage, setCardImage] = useState(product?.cardImage ?? "");
   const [competitorImage, setCompetitorImage] = useState(product?.competitorImage ?? "");
@@ -238,6 +241,10 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
       isNewArrival,
       isBestseller,
       gift: { enabled: giftEnabled, minTier: giftMinTier },
+      // Rows left completely empty are dropped; a half-filled one is reported.
+      faqs: faqs.filter((f) => f.question.trim() || f.answer.trim()),
+      hsnCode: hsnCode.trim(),
+      gstRate: gstRate.trim() === "" ? null : Number(gstRate),
       variants: colorGroups.flatMap((g) =>
         g.sizes.map((s) => ({
           sku: s.sku,
@@ -473,6 +480,65 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
             onChange={(e) => setIsBestseller(e.target.checked)}
           />
           Bestseller
+        </label>
+      </div>
+
+      <h2>Product FAQs</h2>
+      <small className="form-hint">
+        Questions about this product only. They appear first in the product page&apos;s FAQ section, followed by the
+        store FAQs from the Homepage page.
+      </small>
+      {faqs.map((faq, i) => (
+        <div key={i} className="color-group">
+          <label className="full-width">
+            Question
+            <input
+              value={faq.question}
+              maxLength={300}
+              onChange={(e) => setFaqs((prev) => prev.map((f, j) => (j === i ? { ...f, question: e.target.value } : f)))}
+              placeholder="e.g. Can I machine wash this?"
+            />
+          </label>
+          <label className="full-width">
+            Answer
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={faq.answer}
+              onChange={(e) => setFaqs((prev) => prev.map((f, j) => (j === i ? { ...f, answer: e.target.value } : f)))}
+            />
+          </label>
+          <button type="button" className="link-button" onClick={() => setFaqs((prev) => prev.filter((_, j) => j !== i))}>
+            Remove question
+          </button>
+        </div>
+      ))}
+      {faqs.length < 20 && (
+        <button type="button" className="link-button" onClick={() => setFaqs((prev) => [...prev, { question: "", answer: "" }])}>
+          + Add question
+        </button>
+      )}
+
+      <h2>GST</h2>
+      <small className="form-hint">
+        Printed on invoices. Leave blank to use the defaults from Invoice settings. Prices always include GST.
+      </small>
+      <div className="form-grid">
+        <label>
+          HSN code
+          <input value={hsnCode} onChange={(e) => setHsnCode(e.target.value)} inputMode="numeric" placeholder="Store default" />
+        </label>
+        <label>
+          GST rate (%)
+          <input
+            type="number"
+            min="0"
+            max="40"
+            step="0.01"
+            value={gstRate}
+            onChange={(e) => setGstRate(e.target.value)}
+            placeholder="Store default"
+          />
         </label>
       </div>
 

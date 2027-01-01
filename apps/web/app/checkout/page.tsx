@@ -17,7 +17,7 @@ import OrderReviewStep from "../components/Checkout/OrderReviewStep";
 import { useCart } from "../lib/cartStore";
 import { useCoupon } from "../lib/coupon";
 import { useAuth } from "../lib/auth/authStore";
-import { guestRequest, placeOrderAndPay, validateCustomerInfo } from "../lib/checkout/placeOrder";
+import { PricesChangedError, guestRequest, placeOrderAndPay, validateCustomerInfo } from "../lib/checkout/placeOrder";
 import { useGiftCatalogue, useRewardsSummary, type GiftPick } from "../lib/rewards";
 
 const STEP_COPY: Record<CheckoutStep, { title: string; subtitle: string }> = {
@@ -31,7 +31,7 @@ const STEP_COPY: Record<CheckoutStep, { title: string; subtitle: string }> = {
 const STEP_ORDER: CheckoutStep[] = ["customer", "review"];
 
 export default function CheckoutPage() {
-  const { items } = useCart();
+  const { items, updatePrices } = useCart();
   const { status: authStatus, user, authFetch } = useAuth();
   const coupon = useCoupon(items);
   const [step, setStep] = useState<CheckoutStep>("customer");
@@ -127,6 +127,7 @@ export default function CheckoutPage() {
       });
       // Browser is now navigating to ICICI — leave the button disabled.
     } catch (err) {
+      if (err instanceof PricesChangedError) updatePrices(err.prices);
       setError(err instanceof Error ? err.message : "Could not place your order. Please try again.");
       setSubmitting(false);
       coupon.recheck(); // it may be why the order was refused

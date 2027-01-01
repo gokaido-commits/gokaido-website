@@ -50,6 +50,8 @@ interface CartContextValue {
   updateQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
+  /** Sets today's price on lines by SKU. */
+  updatePrices: (prices: Map<string, number>) => void;
   /** Fills an empty bag with previously saved lines; does nothing if it already has items. */
   restoreItems: (items: CartItem[]) => void;
 }
@@ -119,6 +121,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((prev) => (prev.length > 0 ? prev : saved));
   }, []);
 
+  const updatePrices = useCallback((prices: Map<string, number>) => {
+    setItems((prev) =>
+      prev.some((line) => (prices.get(line.id) ?? line.price) !== line.price)
+        ? prev.map((line) => ({ ...line, price: prices.get(line.id) ?? line.price }))
+        : prev,
+    );
+  }, []);
+
   const itemCount = useMemo(() => items.reduce((sum, line) => sum + line.quantity, 0), [items]);
 
   const value = useMemo(
@@ -133,8 +143,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem,
       clearCart,
       restoreItems,
+      updatePrices,
     }),
-    [items, hydrated, itemCount, lastAdded, dismissLastAdded, addItem, updateQuantity, removeItem, clearCart, restoreItems],
+    [items, hydrated, itemCount, lastAdded, dismissLastAdded, addItem, updateQuantity, removeItem, clearCart, restoreItems, updatePrices],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

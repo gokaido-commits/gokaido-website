@@ -7,6 +7,8 @@ import {
   getOrder,
   checkPaymentStatus,
   retryPayment,
+  downloadInvoice,
+  downloadInvoiceByKey,
 } from "../controllers/order.controller.js";
 import { requireAuth, optionalAuth } from "../middleware/auth.js";
 import { orderLimiter } from "../middleware/rate-limit.js";
@@ -24,6 +26,8 @@ router.post("/payment-advice", urlencoded, paymentAdvice);
 router.post("/", orderLimiter, optionalAuth, createOrder);
 router.get("/", requireAuth, listMyOrders);
 router.get("/:id", requireAuth, getOrder);
+router.get("/:id/invoice", requireAuth, downloadInvoice);
+router.get("/:id/invoice/:key", downloadInvoiceByKey);
 router.get("/:id/check-status", requireAuth, checkPaymentStatus);
 router.post("/:id/retry-payment", orderLimiter, requireAuth, retryPayment);
 // No customer cancel: only the team cancels, from admin (client policy).

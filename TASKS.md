@@ -4,7 +4,7 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 
 ## Foundation
 
-- [x] `packages/database` — Mongoose models: User, Product, Order, Cart, Address, Review, Coupon, RewardTransaction, Referral, Notification, CampaignBlast, BlogPost, plus Category, Subcategory, Color, Asset, HomepageSettings, Reel, Store, FranchiseEnquiry. (CampaignBlast is schema-only — no API uses it yet; Notification is the MSG91 send log)
+- [x] `packages/database` — Mongoose models: User, Product, Order, Cart, Address, Review, Coupon, RewardTransaction, Referral, Notification, CampaignBlast, BlogPost, plus Category, Subcategory, Color, Asset, HomepageSettings, Reel, Store, FranchiseEnquiry. Also FlashSale, Promotion, InvoiceSettings. (Notification is the MSG91 send log)
 
 ## Phase 1 — Go Live
 
@@ -48,7 +48,7 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 - [x] Related products + Build Your Kit
 - [x] WhatsApp share button
 - [x] MRP / strike-through price — optional `variant.mrp` (admin form + bulk upload)
-- [ ] Per-product FAQs — currently store-wide defaults; needs an FAQ model/admin editor
+- [x] Per-product FAQs — Admin → product form; shown before the store-wide ones
 - [ ] Delete `/sample-product/**` + `lib/dummyProduct.ts` once the dynamic PDP is signed off
 
 ### 5. Search & Discovery
@@ -77,7 +77,7 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 - [x] Payment return pages — `/orders/{orderNumber}?status=…` (clears bag on success) + `/checkout/failed`
 - [x] Retry payment for a failed order — `POST /api/orders/:id/retry-payment`
 - [x] Payment method choice removed from checkout — ICICI's hosted page picks the method
-- [ ] Invoice generation/download
+- [x] GST invoice PDF — issued on shipping; download from account, admin and email link. Needs the client's details in Admin → Invoice settings. Not built: credit notes for orders cancelled after invoicing; GST treatment of ₹0 gift lines still to be confirmed by their accountant
 - [x] Success sound on payment return — browsers may hold it until the first tap
 - [x] Card "add to cart" on listings — opens a colour + size picker (`components/QuickAdd/`), also used by the account Wishlist tab. No Figma frame yet
 
@@ -112,7 +112,7 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 - [x] WhatsApp order updates — backend (Meta Cloud API; needs Meta-approved templates + env names)
 - [x] Email: order confirmation/status — backend (MSG91 email templates)
 - [ ] Client-approved messages not built yet: payment failed, new-order alert to the team (recipients pending), review request, points expiring, out for delivery
-- [ ] Email: registration (no email collected at signup) and invoice (blocked on invoice generation)
+- [ ] Email: registration (no email collected at signup) (invoice email is built, needs the `MSG91_EMAIL_INVOICE` template)
 - [x] Abandoned cart recovery (WhatsApp, 1hr after) — code done, opt-in only. To go live: real number + permanent token + app secret in env, webhook configured, Marketing template approved
 
 ### 10. Multilingual
@@ -135,15 +135,15 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 - [x] Asset store — full stack, pre-upload images and paste S3 URLs into the bulk sheet
 - [x] Product bulk upload via Excel — `POST /api/products/bulk` + template download, wired into the Products page
 - [x] Google Shopping feed export — `GET /api/feeds/google-shopping.xml`. `google_product_category` mapping still coarse (`apps/api/src/utils/googleCategory.ts`)
-- [ ] CRM campaign management — backend + UI (`CampaignBlast` model exists, no API)
+- [x] CRM campaigns (WhatsApp / SMS / email, opted-in customers only) — Admin → Campaigns. Needs approved promotional templates
 - [x] Blog/content management — admin Blog pages + `/api/blog-posts`
-- [ ] Popup/banner management
-- [ ] Flash sale timers
+- [x] Popup/banner management — Admin → Popups & banners
+- [x] Flash sales with countdown — Admin → Flash sales, storefront `/sale`
 - [x] Store-wide FAQs — Admin → Homepage (per-product FAQs tracked under Product Pages)
 
 ### 12. Performance & Security
-- [ ] Core Web Vitals pass (<3s load)
-- [ ] Image compression + lazy loading audit
+- [ ] Core Web Vitals pass (<3s load) — desktop passes (Lighthouse 99, LCP about 1s). Phones on simulated slow 4G: see "Performance" in CLAUDE.md. Re-measure on the real server with real photos
+- [x] Image compression + lazy loading audit
 - [ ] SSL — deploy-time
 - [x] CSRF/XSS protection — helmet + Origin check on writes, Mongo-operator key stripping, JSON error handler (no stacks), async-error routing, per-route + global write rate limits, escaped JSON-LD, security headers on web/admin. See "Security" in CLAUDE.md
 - [ ] Bot protection — Cloudflare (free plan) in front at deploy, and/or Turnstile/reCAPTCHA on OTP send + enquiry forms (needs client's keys)
@@ -155,7 +155,7 @@ Tracks Phase 1 (must-have) and Phase 2 (post-launch) scope from `CLAUDE.md`. Che
 - [x] Google Shopping Feed — done in Phase 1
 - [ ] Open Graph + Twitter Cards site-wide — done on the PDP only
 - [ ] Referral program UTM tracking
-- [ ] Flash sale banners
+- [x] Flash sale banners (countdown strip above the navbar)
 - [x] Blog section — `/blogs` + `/blogs/{slug}`
 - [ ] GA4 e-commerce events
 - [ ] Meta Pixel

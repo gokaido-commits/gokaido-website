@@ -231,6 +231,7 @@ export function toPdpProduct(src: PdpSources): PdpProduct | null {
       : null;
 
   const summary = reviews.summary;
+  const ownFaqs = product.faqs ?? [];
 
   return {
     id: product._id,
@@ -268,6 +269,10 @@ export function toPdpProduct(src: PdpSources): PdpProduct | null {
       photos: toReviewPhotos(reviews),
     },
     reviews: reviews.reviews.map(toReview),
-    faqs,
+    // The product's own questions first. A store-wide one it also answers is dropped.
+    faqs: [...ownFaqs, ...faqs.filter((f) => !ownFaqs.some((own) => sameQuestion(own, f)))],
+    flashSale: product.flashSale,
   };
 }
+
+const sameQuestion = (a: Faq, b: Faq) => a.question.trim().toLowerCase() === b.question.trim().toLowerCase();

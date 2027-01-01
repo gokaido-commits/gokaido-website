@@ -166,6 +166,7 @@ function ReviewPicker({ order, onDone }: { order: Order; onDone: () => void }) {
 
 export default function OrderDetail({ orderId, onBack }: { orderId: string; onBack: () => void }) {
   const { authFetch, user } = useAuth();
+  const [downloading, setDownloading] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rating, setRating] = useState(false);
@@ -205,6 +206,23 @@ export default function OrderDetail({ orderId, onBack }: { orderId: string; onBa
       </div>
     );
   }
+
+  const getInvoice = async () => {
+    setDownloading(true);
+    setError(null);
+    try {
+      const url = URL.createObjectURL(await authFetch<Blob>(`/orders/${order._id}/invoice`));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Gokaido-invoice-${order.orderNumber}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Couldn't download the invoice.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const step = reachedStep(order.status);
   const status = orderStatus(order);
@@ -247,6 +265,12 @@ export default function OrderDetail({ orderId, onBack }: { orderId: string; onBa
             </>
           )}
         </p>
+
+        {(order.invoice || ((order.status === "shipped" || order.status === "delivered") && order.payment.status === "paid")) && (
+          <button type="button" onClick={getInvoice} disabled={downloading} className={`${outlineButtonClass} self-start`}>
+            {downloading ? "Preparing…" : "Download Invoice"}
+          </button>
+        )}
 
         {step !== null && order.payment.status !== "failed" && <Tracker step={step} />}
 

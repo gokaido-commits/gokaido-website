@@ -168,7 +168,7 @@ export default function CollectionScroll({
       <CollectionMobile categoryName={categoryName} subcategories={subcategories} />
 
       {/* Desktop: pinned category bar over a self-scrolling pane. */}
-      <div ref={wrapperRef} className="hidden h-[calc(100dvh-var(--top,0px))] flex-col md:flex">
+      <div ref={wrapperRef} className="hidden h-[calc(100dvh-var(--top,var(--navbar-h)))] flex-col md:flex">
         <CollectionCategoryBar
           categoryName={categoryName}
           steps={subcategories.map((subcategory) => ({
@@ -183,6 +183,8 @@ export default function CollectionScroll({
 
         <div
           ref={containerRef}
+          // Until the first measurement: a near guess (the category bar is about 7rem), so the cards don't jump.
+          style={{ "--pane-h": "calc(100dvh - var(--navbar-h) - 7rem)" } as React.CSSProperties}
           className="relative flex-1 overflow-y-auto overflow-x-hidden scroll-smooth"
         >
           {subcategories.map((subcategory, index) => (

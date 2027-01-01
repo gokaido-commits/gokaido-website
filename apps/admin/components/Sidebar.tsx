@@ -19,10 +19,18 @@ const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/orders", label: "Orders", badge: (c) => c.toShip },
       { href: "/customers", label: "Customers" },
-      { href: "/coupons", label: "Coupons" },
       { href: "/reviews", label: "Reviews", badge: (c) => c.pendingReviews },
       { href: "/franchise-enquiries", label: "Franchise enquiries", badge: (c) => c.newEnquiries },
       { href: "/contact-enquiries", label: "Contact enquiries", badge: (c) => c.newContactEnquiries },
+    ],
+  },
+  {
+    title: "Marketing",
+    items: [
+      { href: "/coupons", label: "Coupons" },
+      { href: "/flash-sales", label: "Flash sales" },
+      { href: "/promotions", label: "Popups & banners" },
+      { href: "/campaigns", label: "Campaigns" },
     ],
   },
   {
@@ -45,6 +53,10 @@ const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
       { href: "/blog", label: "Blog" },
       { href: "/assets", label: "Asset store" },
     ],
+  },
+  {
+    title: "Setup",
+    items: [{ href: "/invoice-settings", label: "Invoice settings" }],
   },
 ];
 

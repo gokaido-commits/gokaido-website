@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Product, type IProductVariant } from "@gokaido/database";
+import { getLiveSales, onSale, saleFor, type LiveSale } from "../services/flashSales.js";
 import { slugify } from "../utils/slug.js";
 import { getGoogleProductCategory } from "../utils/googleCategory.js";
 
@@ -26,6 +27,7 @@ type FeedProduct = {
   _id: unknown;
   name: string;
   slug: string;
+  category: string;
   sport: Parameters<typeof getGoogleProductCategory>[1];
   productType: Parameters<typeof getGoogleProductCategory>[0];
   description?: string;
@@ -36,9 +38,11 @@ type FeedProduct = {
 
 function buildItemXml(
   product: FeedProduct,
-  variant: IProductVariant,
-  siteUrl: string
+  rawVariant: IProductVariant,
+  siteUrl: string,
+  sale: LiveSale | null
 ): string {
+  const variant = onSale(rawVariant, sale);
   const colorSlug = slugify(variant.color);
   const link = `${siteUrl}/products/${product.slug}/${colorSlug}?size=${encodeURIComponent(variant.size)}`;
   const image = variant.images[0] ?? product.images[0];
@@ -59,6 +63,10 @@ function buildItemXml(
       ? ([
           ["g:price", formatPrice(variant.mrp!)],
           ["g:sale_price", formatPrice(variant.basePrice)],
+          // Google stops showing a flash sale's price on time even if it hasn't refetched the feed.
+          ...(sale
+            ? [["g:sale_price_effective_date", `${sale.startsAt.toISOString()}/${sale.endsAt.toISOString()}`]]
+            : []),
         ] as Array<[string, string]>)
       : ([["g:price", formatPrice(variant.basePrice)]] as Array<[string, string]>)),
     ["g:brand", BRAND],
@@ -82,11 +90,13 @@ export async function getGoogleShoppingFeed(_req: Request, res: Response): Promi
 
   const products = (await Product.find({ isActive: true }).lean()) as unknown as FeedProduct[];
 
-  const items = products.flatMap((product) =>
-    product.variants
+  const sales = await getLiveSales();
+  const items = products.flatMap((product) => {
+    const sale = saleFor(sales, product);
+    return product.variants
       .filter((v) => v.isActive)
-      .map((variant) => buildItemXml(product, variant, siteUrl))
-  );
+      .map((variant) => buildItemXml(product, variant, siteUrl, sale));
+  });
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">

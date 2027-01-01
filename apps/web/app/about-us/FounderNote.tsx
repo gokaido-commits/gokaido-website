@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { satisfy } from "../fonts";
+import { satisfy } from "./satisfy";
 
 const LETTER = {
   title: "A Heartfelt Thank You",

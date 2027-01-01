@@ -54,6 +54,9 @@ export interface ApiProduct {
   reviewCount: number;
   variants: ApiVariant[];
   sizeGuide: ApiSizeGuide | null;
+  faqs?: { question: string; answer: string }[];
+  /** Set while the product is in a flash sale; its prices above are already the sale prices. */
+  flashSale?: { name: string; discountPercent: number; endsAt: string } | null;
 }
 
 export interface ApiColor {
